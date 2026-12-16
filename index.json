@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v1.9.0",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 1.9.0",
+    "body": "Perfil Cidade ajustado com as medidas de uma partida real no LOQ: menos objetos distantes e um limite menor de memória para texturas e geometria. Para valer, abra o Painel, escolha Cidade e clique em Aplicar perfil de novo.\n\nO relatório da última partida agora avisa quando um arquivo do jogo está danificado e quando o Windows quase ficou sem memória. Os dois podem fechar o jogo.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v1.9.0",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 22210949,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.9.0/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.9.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v1.8.0",
     "draft": false,
     "prerelease": false,
