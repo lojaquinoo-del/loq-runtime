@@ -213,13 +213,16 @@ function profileCard(): string {
   const option = (id: Level, label: string) =>
     `<button type="button" class="seg-btn" role="radio" id="level-${id}" data-loq-level="${id}" aria-checked="${storedLevel() === id}">${esc(label)}</button>`
   const levels = `<div class="segmented profile-levels" role="radiogroup" aria-label="${esc(l('Profile level', 'Nível do perfil'))}">
-    ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('city', l('City', 'Cidade'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
+    ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('city', l('City', 'Cidade'))}${option('beauty', l('Better picture', 'Bonito'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
   const about = storedLevel() === 'balanced'
     ? l('Start here. Full HD output, 30 FPS limit and less load on the card and the CPU.',
       'Comece por este. Imagem em Full HD, limite de 30 FPS e menos carga na placa e no processador.')
     : storedLevel() === 'smooth'
     ? l('Aims for more FPS on screen. 720p output, up to 40 real FPS and one generated frame between each pair. Controls respond a little later and it uses about 0.45 GB more video memory. Use it only if Lightest already holds 30 FPS.',
       'Busca mais FPS na tela. Imagem em 720p, até 40 FPS reais e um quadro gerado entre cada dois. O controle responde um pouco mais devagar e usa cerca de 0,45 GB a mais de memória de vídeo. Use só se o Mais leve já segurar 30 FPS.')
+    : storedLevel() === 'beauty'
+    ? l('City, with a better picture: Full HD output, finer textures and better light, trees and hair. People, cars and shadows stay reduced, because the CPU is what limits the FPS. It uses more video memory. Go back to City if it stutters.',
+      'O Cidade com imagem melhor: saída em Full HD, texturas mais finas e luz, árvores e cabelo melhores. Pessoas, carros e sombras continuam reduzidos, porque quem limita o FPS é o processador. Usa mais memória de vídeo. Volte para o Cidade se travar.')
     : storedLevel() === 'city'
     ? l('For drops in busy streets. Same picture and textures as Lightest, with fewer people and cars and shorter draw distance to free the CPU. Some of these settings are experimental: go back to Lightest if something looks wrong.',
       'Para quedas nas ruas cheias. Mesma imagem e textura do Mais leve, com menos pessoas e carros e menor distância de visão, para aliviar o processador. Parte destes ajustes é experimental: volte para o Mais leve se algo ficar estranho.')
@@ -579,7 +582,7 @@ export const dashboardPage: Page = {
         el('loq-pilot')?.focus()
       }
       const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel
-      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city') {
+      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city' || picked === 'beauty') {
         storeLevel(picked)
         drawProfile()
         el('level-' + picked)?.focus()

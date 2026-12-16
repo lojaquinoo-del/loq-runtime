@@ -205,3 +205,10 @@ Arquivo com o código de 21 projetos, entre eles VODKA e LarpCity, e as discuss�
   ganho pode não se repetir.
 - Relatos parecidos com o nosso: 5554 e 6071 (processador limita; 6 núcleos fortes cheios, 8 econômicos quase parados).
 - Contornos em árvores distantes: 3027 e 3368, em placas AMD. Não é prova para a nossa.
+### Nível Bonito (2.5.1), em teste
+- Relato do jogador na 2.5.0: imagem ruim (árvores, cores, personagem) e algumas travadas. Sem registro da partida ainda.
+- Base: nas cinco partidas com registro, a espera pela placa nos engasgos foi 0 ms (p50 e p90), inclusive desenhando em
+  1280x720. O Cidade baixava a imagem sem ganhar FPS com isso.
+- Mudança: saída de 1920x1080 com desenho de 960x544, texturas um nível acima, luz média, árvores, cabelo, partículas e
+  marcas no padrão do jogo. Pessoas, carros e sombras continuam no mínimo.
+- Risco: memória de vídeo. O pico do Cidade já foi 5330 de 5152 MB.

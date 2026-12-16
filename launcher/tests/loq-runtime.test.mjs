@@ -92,6 +92,18 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
   for (const key of Object.keys(city.settings)) assert.ok(source.includes(`key: "${key}"`) || source.includes(`untested("${key}"`), key)
 })
 
+test('Better picture raises what the card draws and keeps what spares the CPU', () => {
+  const loq = card('NVIDIA GeForce RTX 4050 Laptop GPU', 6)
+  const city = profileFor(loq, 'city'), beauty = profileFor(loq, 'beauty')
+  assert.deepEqual(beauty.launch, { ...city.launch, resolution: '1920x1080', streamBudget: 1000 })
+  for (const key of ['crowd_density', 'traffic_density', 'directional_shadow_quality', 'local_shadow_quality', 'bvh_quality']) assert.equal(beauty.settings[key], city.settings[key])
+  assert.deepEqual([beauty.settings.texture_detail, beauty.settings.tree_quality, beauty.settings.lighting_quality], ['1 level down', 'default', 'medium'])
+  assert.equal(withPicture(beauty, () => 'native'), beauty)
+  assert.equal(withPicture(city, key => beauty.settings[key]).settings.texture_detail, '2 levels down')
+  // Each way round, nothing of the other level stays.
+  assert.deepEqual(Object.keys(beauty.settings).sort(), Object.keys(city.settings).sort())
+})
+
 test('the session report only blames what was measured', () => {
   const empty = { ended: 1, seconds: 600, fps: 30, worstFps: 30, slowFrameMs: 34, hitches: 0, vramPeakMb: null, vramBudgetMb: null, vramFull: null,
     gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, longHitches: 0, draws: null, prepareMs: null, movedMb: null, playSeconds: 600, idleCopiesMb: null, ownCopies: null, trials: [], steps: [], others: [], boosted: false, settings: [] }
