@@ -229,7 +229,12 @@ function profileCard(): string {
     : l('Use it if Light still drops. 720p output and low shadows, light and water. Some of these settings are experimental: go back to Light if the picture looks wrong.',
       'Use se o Leve ainda cair. Imagem em 720p e sombras, luz e água no mínimo. Parte destes ajustes é experimental: volte para o Leve se a imagem ficar estranha.')
   const pilotOn = state.config.launch.autopilot
-  const pilot = `<div class="pilot-row"><div><b id="pilot-title">${esc(l('Autopilot (experimental)', 'Piloto automático (experimental)'))}</b>
+  // The test takes over these options while it is on, and nothing on this card said so.
+  const testing = state.config.launch.autolab ? `<div class="pilot-row"><div><b id="testing-title">${esc(l('The automatic test is on', 'O Teste automático está ligado'))}</b>
+    <p class="profile-note">${esc(l('In the next game it ignores frame generation 2x or 3x, the autopilot and the recording priority. Turn it off to play with your own settings.',
+      'Na próxima partida ele ignora a geração de quadros 2x ou 3x, o piloto automático e a prioridade de gravação. Desligue para jogar com os seus ajustes.'))}</p></div>
+    <button type="button" class="btn sm primary" id="loq-test-off" data-loq="test-off" aria-describedby="testing-title">${esc(l('Turn off', 'Desligar'))}</button></div>` : ''
+  const pilot = `${testing}<div class="pilot-row"><div><b id="pilot-title">${esc(l('Autopilot (experimental)', 'Piloto automático (experimental)'))}</b>
     <p class="profile-note">${esc(l('Changes draw distance, people and traffic by itself while you play: lighter when the FPS drops, fuller when there is room. Takes effect the next time you play.',
       'Muda sozinho a distância de visão, as pessoas e o trânsito enquanto você joga: alivia quando o FPS cai e devolve quando sobra. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${pilotOn ? ' primary' : ''}" id="loq-pilot" data-loq="pilot" aria-pressed="${pilotOn}" aria-describedby="pilot-title">${esc(pilotOn ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>`
@@ -541,6 +546,7 @@ export const dashboardPage: Page = {
         state.config.launch.autolab = !state.config.launch.autolab
         void saveConfig().catch(() => undefined) // saveConfig reports the error.
         draw('loq-lab', labCard())
+        drawProfile() // It warns while the test is on.
         el('loq-auto')?.focus()
       }
       if (action === 'spread') {
@@ -579,6 +585,12 @@ export const dashboardPage: Page = {
         state.config.launch.autopilot = !state.config.launch.autopilot
         void saveConfig().catch(() => undefined) // saveConfig reports the error.
         drawProfile()
+        el('loq-pilot')?.focus()
+      } else if (action === 'test-off') {
+        state.config.launch.autolab = false
+        void saveConfig().catch(() => undefined) // saveConfig reports the error.
+        drawProfile()
+        draw('loq-lab', labCard())
         el('loq-pilot')?.focus()
       }
       const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel

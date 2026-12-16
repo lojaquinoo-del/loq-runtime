@@ -113,6 +113,27 @@ const CARD_KINDS: [Kind; 2] = [Kind::Card, Kind::CardTilesFixed];
 const SMALL_CARD_HEAP: u64 = 64 << 20;
 const SMALL_CARD: u64 = 10 << 30;
 
+/// [`Kind::Card`]'s heap on a card with under [`TINY_CARD`] of its own memory:
+/// the smallest that still holds a buffer of [`MOST`]. On 6 GB a drive through
+/// the city ran up to 160 MB past the budget while the layer's heaps held 300
+/// to 530 MB free there, 70 to 130 of it in the streamed textures' heaps.
+const TINY_CARD_HEAP: u64 = MOST;
+const TINY_CARD: u64 = 7 << 30;
+
+fn card_heap_for(dedicated: u64) -> Option<u64> {
+    (dedicated != 0 && dedicated < TINY_CARD).then_some(TINY_CARD_HEAP)
+}
+
+/// Asked of the adapter once. `None` before the host is made is not kept.
+fn tiny_card_heap() -> Option<u64> {
+    static SIZE: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    if let Some(&size) = SIZE.get() {
+        return size;
+    }
+    let host = crate::host::host()?;
+    *SIZE.get_or_init(|| card_heap_for(host.adapter_memory()))
+}
+
 /// The heap size for a card of `dedicated` bytes of its own memory (0:
 /// unknown).
 /// (LarpCity PR #5691.)
@@ -165,6 +186,7 @@ fn heap_size_of(kind: Kind) -> u64 {
             }
             size
         })
+        .or_else(tiny_card_heap)
     } else {
         None
     };
@@ -951,6 +973,11 @@ mod tests {
         assert_eq!(Kind::CardTilesFixed as usize, KINDS - 1);
         assert_eq!(heap_size_of(Kind::CardTilesFixed), FIXED_TILE_HEAP);
         assert_eq!(selected_heap_size(Kind::Card, heap_size, None), heap_size());
+        // 6 GB: 32 MiB. 8 GB, 12 GB and an unknown card: as they were.
+        assert_eq!(card_heap_for(5920 << 20), Some(MOST));
+        for dedicated in [0, 8188 << 20, 12 << 30] {
+            assert_eq!(card_heap_for(dedicated), None);
+        }
         // (LarpCity PR #5691: HEAP on a large card, SMALL_CARD_HEAP under 10 GiB.)
         assert!(heap_size() == HEAP || heap_size() == SMALL_CARD_HEAP);
         // The fixed chunks (a structure's 64 KiB tile, the positions' pool's 1 MiB) fit,

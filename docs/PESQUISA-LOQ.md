@@ -218,3 +218,22 @@ Arquivo com o código de 21 projetos, entre eles VODKA e LarpCity, e as discuss�
 - Base: LarpCity, cidade, 3,6 ms a menos por quadro com 8 núcleos e 6,1 ms com 6; outro PC, 29,8 para 28,8 ms. Sem piora
   quando a placa limita. Aqui o teto é +1 e parte do trabalho já saiu dessas threads: o ganho pode ser menor.
 - Comparar na linha `record_priority` do relatório. Sai se as travadas por minuto subirem.
+
+## Partida de 16/12/2026, 12:56 (teste automático ligado)
+
+203 janelas de 5 s no mundo: FPS mediano de 21, de 11 a 37. Espera pela placa de 0 ms em quase todas.
+
+- O teste desligou o 3x do jogador e a prioridade de gravação. Só rodou 2x em três voltas. Aviso no Painel na 2.6.0.
+- Com objetos parecidos, a segunda parte foi mais lenta: de 4000 a 5000 objetos, 26,1 FPS antes de 13:05 e 19,6
+  depois. A placa passou de 4,9 para 5,2 GB (orçamento de 5152 MB) e a RAM livre ficou perto de 1 GB. Causa não provada.
+- Diferença para as bases vizinhas: árvores completas -22%, -16% e -6%. Sombras distantes -1%, +6% e 0%. Geração 2x +6%,
+  -1% e -15% no FPS do jogo. Mais núcleos -14%, +12% e +15% (a volta das 13:04 tem uma tela de menu e não conta).
+- `insertq`: 2.097.152 exceções até 13:15, cerca de 2.800 por segundo entre 13:09 e 13:15. É a única instrução que sobrou.
+- `translate_ghz` não é o clock: são ciclos de referência divididos pelo tempo de parede. 2,15 no menu e 1,75 na cidade
+  querem dizer que as threads ficam sem núcleo ou paradas em parte do tempo.
+
+### 2.6.0, em teste
+- `insertq` por código nativo (`insertq_thunk.rs`). Comparar: `by_kind` quase parado e FPS com objetos parecidos.
+- Blocos de 32 MB em vez de 64 para os buffers do quadro em placas com menos de 7 GB (`heaps.rs`). Base: 300 a 530 MB
+  livres dentro dos blocos do motor com a placa até 161 MB acima do orçamento. Comparar `free_in_layer_heaps_mb` e
+  `at_budget_samples`. Risco: mais criações de bloco. Volta ao anterior com `LARP_CARD_HEAP_MB=64`.

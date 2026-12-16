@@ -5,7 +5,8 @@ em 15/12/2026. Código original: https://github.com/skuza-oss/vodka
 Licença: GPL-3.0-or-later, a mesma do original (arquivo LICENSE).
 
 O motor ganhou o piloto automático, o raio-X (`larp-gpu/src/xray.rs`), um teto menor
-para blocos de cópias em placas pequenas (`ownedslab.rs`) e mais medidas no log.
+para blocos de cópias em placas pequenas (`ownedslab.rs`), blocos menores para os buffers
+do quadro em placas de até 7 GB (`heaps.rs`) e mais medidas no log.
 O resto de `crates/`, `apps/` e `shaders/` não mudou.
 
 | Parte | Arquivos |
