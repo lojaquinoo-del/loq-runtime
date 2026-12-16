@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.5.1",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.5.1",
+    "body": "Novo nível no Perfil automático: Bonito.\n\nSaída em Full HD, texturas mais finas e luz, árvores e cabelo melhores. Pessoas, carros e sombras continuam reduzidos para aliviar o processador. Usa mais memória de vídeo. Se travar, volte para o Cidade.\n\nO motor é o mesmo da 2.5.0.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.5.1",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 22363020,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.5.1/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.5.1/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.5.0",
     "draft": false,
     "prerelease": false,
