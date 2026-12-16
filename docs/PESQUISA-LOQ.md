@@ -46,6 +46,15 @@ Correlação do FPS: mudança de texturas -0,65; objetos -0,56; memória de víd
 ### H3. O piloto automático segura as quedas (em teste, 2.0.0)
 - Teste: pior trecho e FPS médio da 2.0/2.1 contra a linha de base.
 
+### H4. O preparo do quadro no processador é a raiz da média baixa (falta medir)
+- Base: cerca de 22 ms por quadro preparando envios, com o quadro em 45 a 55 ms.
+  Correlação de 0,69 entre tempo do quadro e preparo.
+- Falta: saber qual etapa custa. O motor passa a registrar `frame x-ray` a cada
+  5 s: tempo por quadro em cada etapa do envio (`xray.rs`, sobre os lugares de
+  `submitzones.rs`) e o trabalho das threads que traduzem as listas.
+- Leitura: os valores somam threads diferentes. São trabalho por quadro, não
+  fatias do tempo do quadro.
+
 ## Áreas
 
 | Área | Situação |

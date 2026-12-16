@@ -129,26 +129,29 @@ fn of(place: Place) -> Zone {
 pub(crate) struct Opened {
     zone: Option<Zone>,
     outer: Option<Zone>,
+    _xray: crate::xray::Within,
 }
 
 /// In `place` until the guard goes.
 pub(crate) fn enter(place: Place) -> Opened {
+    let _xray = crate::xray::within(place as usize);
     if !larp_tracy::ON {
-        return Opened { zone: None, outer: None };
+        return Opened { zone: None, outer: None, _xray };
     }
     let zone = of(place);
     let outer = STAGE.with(|s| s.take());
-    Opened { zone: Some(zone), outer }
+    Opened { zone: Some(zone), outer, _xray }
 }
 
 /// `Host::submit` until the guard goes: its first stage is the lock.
 pub(crate) fn submission() -> Opened {
+    let _xray = crate::xray::within(Place::Lock as usize);
     if !larp_tracy::ON {
-        return Opened { zone: None, outer: None };
+        return Opened { zone: None, outer: None, _xray };
     }
     let zone = larp_tracy::zone!("submission");
     let outer = STAGE.with(|s| s.replace(Some(of(Place::Lock))));
-    Opened { zone: Some(zone), outer }
+    Opened { zone: Some(zone), outer, _xray }
 }
 
 impl Drop for Opened {
@@ -167,6 +170,7 @@ impl Drop for Opened {
 
 /// The next stage of a submission (or the next part of a place).
 pub(crate) fn to(place: Place) {
+    crate::xray::to(place as usize);
     if !larp_tracy::ON {
         return;
     }
@@ -176,7 +180,11 @@ pub(crate) fn to(place: Place) {
 }
 
 /// A wait or host call, a zone until it goes.
-pub(crate) fn within(kind: Kind) -> Zone {
+pub(crate) fn within(kind: Kind) -> (Zone, crate::xray::Within) {
+    (zone(kind), crate::xray::within(crate::xray::KINDS + kind as usize))
+}
+
+fn zone(kind: Kind) -> Zone {
     use larp_tracy::location as at;
     if !larp_tracy::connected() {
         return Zone::off();

@@ -15910,6 +15910,7 @@ impl Meter {
             self.copy_stats_frames += 1;
         }
         self.plots.frame();
+        crate::xray::frame();
         crate::list::thin_frame(now);
         crate::overlay::perf::frame();
         crate::cardzones::frame();
@@ -16109,6 +16110,7 @@ impl Meter {
         if self.logged.elapsed() >= std::time::Duration::from_secs(5) {
             self.logged = std::time::Instant::now();
             self.intervals_line();
+            crate::xray::line();
             crate::submitahead::line(frames);
             crate::reflex::line();
             #[cfg(feature = "diagnostics")]
