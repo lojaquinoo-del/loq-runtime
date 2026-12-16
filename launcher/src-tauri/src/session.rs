@@ -39,6 +39,11 @@ pub struct Session {
     /// Game file with records that could not be unpacked.
     pub damaged_file: Option<String>,
     pub damaged_records: u64,
+    /// Changes the autopilot made, and its lightest step (0: it never ran).
+    #[serde(default)]
+    pub pilot_moves: u64,
+    #[serde(default)]
+    pub pilot_lightest: u64,
     pub others: Vec<Share>,
     pub boosted: bool,
     /// The settings used, as `key=value`.
@@ -95,6 +100,8 @@ struct Totals {
     rounds: u32,
     commit_free: Option<u64>,
     damaged: Option<String>,
+    pilot_steps: u64,
+    pilot_lightest: u64,
     damaged_records: u64,
 }
 
@@ -136,6 +143,10 @@ impl Totals {
                 self.checks += checks;
                 self.full += full;
             }
+        } else if text.contains("autopilot      step") {
+            // The first line is the starting step, not a change.
+            self.pilot_steps += 1;
+            self.pilot_lightest = self.pilot_lightest.max(after(text, "autopilot      step").unwrap_or(0.0) as u64);
         } else if text.contains("dstorage: request failed: zlib")
             && let Some((name, _)) = text.split_once("archive=\"").and_then(|(_, rest)| rest.split_once('"'))
         {
@@ -199,6 +210,8 @@ impl Totals {
             commit_free_min_mb: self.commit_free,
             damaged_file: self.damaged.clone(),
             damaged_records: self.damaged_records,
+            pilot_moves: self.pilot_steps.saturating_sub(1),
+            pilot_lightest: self.pilot_lightest,
             ..Session::default()
         }
     }
@@ -283,6 +296,21 @@ mod tests {
         assert_eq!((session.vram_peak_mb, session.vram_budget_mb, session.vram_full), (Some(5427), Some(5120), Some(12.5)));
         assert_eq!(session.hitches, 1);
         assert_eq!(session.gpu, None);
+    }
+
+    #[test]
+    fn the_autopilot_is_counted() {
+        let mut totals = Totals::default();
+        assert_eq!(totals.finish().pilot_lightest, 0);
+        for line in [
+            "autopilot      step 4 of 6 at - fps, limit 30: draw distance 30%, crowd and traffic 25%",
+            "autopilot      step 5 of 6 at 18.2 fps, limit 30: draw distance 30%, crowd and traffic 10%",
+            "autopilot      step 4 of 6 at 30.0 fps, limit 30: draw distance 30%, crowd and traffic 25%",
+        ] {
+            totals.line(line);
+        }
+        let session = totals.finish();
+        assert_eq!((session.pilot_moves, session.pilot_lightest), (2, 5));
     }
 
     #[test]

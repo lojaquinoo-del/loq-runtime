@@ -4,7 +4,8 @@ Versão modificada do launcher do VODKA 0.7.6 (commit 0f331e0), de skuza,
 em 15/12/2026. Código original: https://github.com/skuza-oss/vodka
 Licença: GPL-3.0-or-later, a mesma do original (arquivo LICENSE).
 
-O motor (`crates/`, `apps/`, `shaders/`) não foi alterado.
+O motor só ganhou o piloto automático (`crates/larp-hle/src/autopilot.rs` e a
+chamada dele em `settings.rs`). O resto de `crates/`, `apps/` e `shaders/` não mudou.
 
 | Parte | Arquivos |
 |---|---|
@@ -19,6 +20,7 @@ O motor (`crates/`, `apps/`, `shaders/`) não foi alterado.
 | Preparação de shaders em prioridade baixa e com menos processos em PCs de até 16 GB | `platform/windows/launch.rs` |
 | Relatório da última partida | `launcher/src-tauri/src/session.rs`, `launcher/src/loq/session.ts` |
 | Modo de energia de máximo desempenho durante o jogo | `platform/windows/power.rs` |
+| Botão do piloto automático | `launcher/src/pages/dashboard.ts`, `src-tauri/src/process/environment.rs` |
 | Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
 
 ## Regras do projeto

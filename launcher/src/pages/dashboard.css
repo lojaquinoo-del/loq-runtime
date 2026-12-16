@@ -45,6 +45,8 @@
 .profile-gpu { margin: 1px 0 0; color: var(--fg-muted); font-size: 12.5px; }
 .profile-levels { width: max-content; margin-top: 12px; }
 .profile-actions { display: flex; gap: 8px; }
+.pilot-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.pilot-row .btn { flex: none; min-width: 92px; justify-content: center; }
 .profile-note { margin: 6px 0 0; max-width: 68ch; color: var(--fg-muted); font-size: 13px; }
 .profile-table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px; }
 .profile-table :is(th, td) { padding: 7px 12px 7px 0; text-align: start; font-weight: 500; border-bottom: 1px solid var(--line); }

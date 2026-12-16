@@ -4,6 +4,7 @@ export interface Session {
   gpu: number | null; gpuWatts: number | null; gpuTemperature: number | null
   cpu: number | null; cpuMhz: number | null; ramFreeMin: number | null; engineCpu: number | null
   commitFreeMinMb: number | null; damagedFile: string | null; damagedRecords: number
+  pilotMoves: number; pilotLightest: number
   others: { name: string; cpu: number }[]; boosted: boolean; settings: string[]
 }
 
@@ -38,6 +39,7 @@ export function reportText(s: Session, version: string, gpu: string): string {
     `memoria total livre minima: ${show(s.commitFreeMinMb, ' MB')}`,
     `arquivo com defeito: ${s.damagedFile ? `${s.damagedFile} (${s.damagedRecords})` : '-'}`,
     `outros programas: ${s.others.map(program => `${program.name} ${program.cpu}%`).join(', ') || '-'}`,
+    `piloto: ${s.pilotLightest ? `${s.pilotMoves} mudancas · nivel mais leve ${s.pilotLightest} de 6` : 'nao rodou'}`,
     `modo desempenho pelo app: ${s.boosted ? 'sim' : 'nao'}`,
     `ajustes: ${s.settings.join(' ')}`,
   ].join('\n')

@@ -94,7 +94,7 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
 
 test('the session report only blames what was measured', () => {
   const empty = { ended: 1, seconds: 600, fps: 30, worstFps: 30, slowFrameMs: 34, hitches: 0, vramPeakMb: null, vramBudgetMb: null, vramFull: null,
-    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, others: [], boosted: false, settings: [] }
+    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, others: [], boosted: false, settings: [] }
   assert.deepEqual(causes(empty), [])
   assert.deepEqual(causes({ ...empty, vramPeakMb: 5427, vramBudgetMb: 5120, cpu: 88, cpuMhz: 1800, others: [{ name: 'chrome.exe', cpu: 30 }] }), ['vram', 'others', 'clock'])
   assert.deepEqual(causes({ ...empty, damagedFile: 'levels.rpf', damagedRecords: 10, commitFreeMinMb: 286 }), ['file', 'commit'])
@@ -102,6 +102,7 @@ test('the session report only blames what was measured', () => {
   assert.deepEqual(causes({ ...empty, worstFps: 11, gpu: 60 }), ['cpu'])
   assert.deepEqual(causes({ ...empty, worstFps: 20, gpu: 97 }), ['gpu'])
   assert.match(reportText(empty, '1.8.0', 'RTX 4050'), /fps: media 30 · pior trecho 30/)
+  assert.match(reportText({ ...empty, pilotMoves: 7, pilotLightest: 5 }, "2.0.0", "x"), /piloto: 7 mudancas · nivel mais leve 5 de 6/)
 })
 
 test('only known programs get advice about closing them', () => {

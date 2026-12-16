@@ -1,5 +1,6 @@
 import { icons } from '../controls'
 import { applyPreset } from '../graphics-presets'
+import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
@@ -224,18 +225,23 @@ function profileCard(): string {
       'Para quedas nas ruas cheias. Mesma imagem e textura do Mais leve, com menos pessoas e carros e menor distância de visão, para aliviar o processador. Parte destes ajustes é experimental: volte para o Mais leve se algo ficar estranho.')
     : l('Use it if Light still drops. 720p output and low shadows, light and water. Some of these settings are experimental: go back to Light if the picture looks wrong.',
       'Use se o Leve ainda cair. Imagem em 720p e sombras, luz e água no mínimo. Parte destes ajustes é experimental: volte para o Leve se a imagem ficar estranha.')
+  const pilotOn = state.config.launch.autopilot
+  const pilot = `<div class="pilot-row"><div><b id="pilot-title">${esc(l('Autopilot (experimental)', 'Piloto automático (experimental)'))}</b>
+    <p class="profile-note">${esc(l('Changes draw distance, people and traffic by itself while you play: lighter when the FPS drops, fuller when there is room. Takes effect the next time you play.',
+      'Muda sozinho a distância de visão, as pessoas e o trânsito enquanto você joga: alivia quando o FPS cai e devolve quando sobra. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${pilotOn ? ' primary' : ''}" id="loq-pilot" data-loq="pilot" aria-pressed="${pilotOn}" aria-describedby="pilot-title">${esc(pilotOn ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>`
   const changes = profileChanges(state.config, settingValue, profile)
   const fixGpu = wrongGpu()
   const undo = parseUndo(storedUndo())
   const undoButton = undo ? `<button type="button" class="btn sm" data-loq="undo">${icons.revert}<span>${esc(t('Undo'))}</span></button>` : ''
   if (!changes.length && !fixGpu) {
-    return wrap(levels + note(l('Active. All settings match this level.', 'Ativo. Todos os ajustes estão iguais aos deste nível.')), undoButton)
+    return wrap(levels + note(l('Active. All settings match this level.', 'Ativo. Todos os ajustes estão iguais aos deste nível.')) + pilot, undoButton)
   }
   const gpuRow = fixGpu ? `<tr><th scope="row">${esc(l('Card that runs the game', 'Placa que roda o jogo'))}</th><td>${
     esc(l('Windows decides', 'O Windows decide'))}</td><td>${esc(l('High performance', 'Alto desempenho'))}</td></tr>` : ''
   return wrap(`${levels}${note(about)}
     <table class="profile-table"><thead><tr><th scope="col">${esc(l('Setting', 'Ajuste'))}</th><th scope="col">${esc(l('Now', 'Agora'))}</th><th scope="col">${esc(l('Profile', 'Perfil'))}</th></tr></thead>
-    <tbody>${gpuRow}${changes.map(change => `<tr><th scope="row">${esc(changeLabel(change))}</th><td>${esc(choice(change.from))}</td><td>${esc(choice(change.to))}</td></tr>`).join('')}</tbody></table>`,
+    <tbody>${gpuRow}${changes.map(change => `<tr><th scope="row">${esc(changeLabel(change))}</th><td>${esc(choice(change.from))}</td><td>${esc(choice(change.to))}</td></tr>`).join('')}</tbody></table>${pilot}`,
   `${undoButton}<button type="button" class="btn sm primary" data-loq="apply"${state.setupBusy ? ' disabled' : ''}>${esc(l('Apply profile', 'Aplicar perfil'))}</button>`)
 }
 
@@ -464,6 +470,12 @@ export const dashboardPage: Page = {
       const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq
       if (action === 'apply') void applyProfile()
       else if (action === 'undo') undoProfile()
+      else if (action === 'pilot') {
+        state.config.launch.autopilot = !state.config.launch.autopilot
+        void saveConfig().catch(() => undefined) // saveConfig reports the error.
+        drawProfile()
+        el('loq-pilot')?.focus()
+      }
       const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel
       if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city') {
         storeLevel(picked)
