@@ -29,6 +29,7 @@ import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { renderFitHint } from '../vram-fit'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
+import { updateGameCover } from './game-cover'
 
 function resetLiveMetrics(kind: ProcessKind): void {
   state.telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
@@ -258,6 +259,7 @@ function renderPlay(): string {
   return `
     <div class="play-stack">
       <section id="crash-card" tabindex="-1" aria-labelledby="crash-title" hidden></section>
+      <section id="game-cover" hidden></section>
       ${setup ? renderFirstRunSetup() : ''}
       <div class="update-banner" id="update-banner" role="region" aria-label="${tx('VODKA update')}" hidden></div>
       <div class="callout" id="shader-result" hidden>
@@ -295,6 +297,7 @@ function renderPlay(): string {
 const playPage: Page = {
   render: renderPlay, restoreFocus: true,
   update() {
+    updateGameCover()
     if (showFirstRun()) updateFirstRunActions()
     updateFactsBar()
     const quick = el('quick-graphics-body')

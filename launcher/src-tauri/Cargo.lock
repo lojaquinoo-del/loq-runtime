@@ -2003,9 +2003,10 @@ dependencies = [
 
 [[package]]
 name = "larp-launcher"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "quick-xml",
  "regex",
  "reqwest 0.12.28",

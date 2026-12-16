@@ -6,6 +6,7 @@ mod config;
 mod cpu;
 mod diagnostics;
 mod first_run;
+mod game_art;
 mod hardware;
 mod instance;
 mod mods;
@@ -701,6 +702,8 @@ fn main() {
             platform::install_compiler_ipc,
             platform::import_launcher_settings,
             hardware_info,
+            game_art::find_game_art,
+            game_art::read_game_art,
             sensors::machine_info,
             sensors::hardware_sample,
             check_path,

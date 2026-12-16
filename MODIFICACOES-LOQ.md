@@ -11,6 +11,7 @@ O motor (`crates/`, `apps/`, `shaders/`) não foi alterado.
 | Leitura de sensores | `launcher/src-tauri/src/sensors.rs`, `platform/windows/sensors.rs` |
 | Painel | `launcher/src/pages/dashboard.ts`, `dashboard.css`, `launcher/src/loq/` |
 | Perfil automático por placa | `launcher/src/loq/profile.ts` |
+| Capa do jogo, lida da pasta do usuário | `launcher/src-tauri/src/game_art.rs`, `launcher/src/pages/game-cover.ts` |
 | Tema azul, marca e ícone | `theme.css`, `palette.ts`, `shell.ts`, `src-tauri/icons/` |
 | Atualizador lê o branch `atualizacoes` deste repositório | `src-tauri/src/updater.rs`, `updater/`, `scripts/publicar-atualizacao.py` |
 | Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
