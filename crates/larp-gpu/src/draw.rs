@@ -3822,6 +3822,7 @@ pub(crate) fn dispatched() -> u64 {
 ///
 /// `size`: what the engine's setter stored for the view (0: nothing).
 fn root_view(list: &HostList, memo: &mut Memo, address: u64, size: u64) -> Lookup<u64> {
+    let _part = crate::xray::part(crate::xray::Op::InRoots);
     // A root view at a null address: a buffer of zeros, what a null view
     // reads, and no copy of the memory from 0 on.
     if crate::shadow::in_null_page(address) {
@@ -5190,6 +5191,7 @@ impl State {
         compute: bool,
         writes: bool,
     ) -> Option<crate::memory::Ready> {
+        let _part = crate::xray::part(crate::xray::Op::InMemory);
         let heap = match self.heaps[0] {
             0 => None,
             h => crate::descriptor::heap(h as This).host(),
@@ -5524,6 +5526,7 @@ impl State {
             }
             // SAFETY: an open list and a live pipeline.
             let set_pipeline = || unsafe { l.SetPipelineState(&p.pso) };
+            let _part = crate::xray::part(crate::xray::Op::InPso);
             if let Some(trace) = &p.bind_trace {
                 let (bind, elapsed_us) = if compute {
                     trace.measure(set_pipeline)
@@ -6225,6 +6228,7 @@ impl State {
     /// first megabyte was never brought up to date - meshes without bodies,
     /// exploded triangles.)
     fn root_srv(&mut self, list: &HostList, address: u64, size: u64, biased: bool) -> Lookup<u64> {
+        let _part = crate::xray::part(crate::xray::Op::InRoots);
         #[cfg(feature = "diagnostics")]
         let null = |why: u8| {
             crate::nullviews::path(crate::nullviews::PATH_ROOT);
@@ -6268,6 +6272,7 @@ impl State {
     /// view shifts by host slot (`larp_shader::emit::SLOT_SHIFTS`), held
     /// by `list`.
     fn view_shifts(&mut self, list: &HostList) -> Option<u64> {
+        let _part = crate::xray::part(crate::xray::Op::InHeaps);
         let heap = self
             .heaps
             .iter()
@@ -6302,6 +6307,7 @@ impl State {
     /// copy. A list refreshes them where it first runs such a shader;
     /// title writes recorded later in the same list are not seen.
     fn heap_buffers(&mut self, list: &HostList) -> Option<u64> {
+        let _part = crate::xray::part(crate::xray::Op::InHeaps);
         let _zone = larp_tracy::zone_fine!("draw: heap buffer views pass");
         let heap = self
             .heaps
@@ -7978,6 +7984,7 @@ impl State {
         entry: u32,
         steady_out: &mut bool,
     ) -> Result<u64, UploadUnavailable> {
+        let _part = crate::xray::part(crate::xray::Op::InPromoted);
         let Some(&Root::Table(table)) = self.roots_ref(compute).get(usize::from(table_slot)) else {
             return Ok(crate::shadow::zeros().unwrap_or(0));
         };
@@ -8128,6 +8135,7 @@ impl State {
         max_bytes: u32,
         steady_out: &mut bool,
     ) -> Result<(u64, u32), UploadUnavailable> {
+        let _part = crate::xray::part(crate::xray::Op::InPromoted);
         let mut zeros = |why: PromotedNull| {
             why.mark(steady_out);
             inc_promoted_srv(9);
@@ -8644,6 +8652,7 @@ impl State {
         kind: ResourceType,
         steady_out: &mut bool,
     ) -> Option<(u32, u32)> {
+        let _part = crate::xray::part(crate::xray::Op::InPromoted);
         use crate::descriptor::{DecodedRecord, stage};
         let uav = kind == ResourceType::Uav;
         let is_raw_view = (encoded_shape & 0x3F) == 11;
@@ -8963,6 +8972,7 @@ impl State {
         list_ctx: Option<(&crate::descriptor::Heap, &crate::descriptor::host::HostHeap, usize, bool, u64, u64)>,
         made: &mut Vec<(u8, u32)>,
     ) -> Option<D3D12_GPU_DESCRIPTOR_HANDLE> {
+        let _part = crate::xray::part(crate::xray::Op::InTables);
         #[cfg(feature = "diagnostics")]
         use crate::descriptor::host::drawstat;
         #[cfg(feature = "diagnostics")]
