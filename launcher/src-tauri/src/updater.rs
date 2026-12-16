@@ -21,7 +21,10 @@ mod history;
 mod install;
 pub use history::previous_releases;
 
-pub const REPO: &str = "lojaquinoo-del/loq-runtime";
+/// Updates are plain files in the `atualizacoes` branch of the project's
+/// repository, laid out by scripts/publicar-atualizacao.py with the same
+/// fields as GitHub's release metadata.
+const CHANNEL: &str = "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes";
 
 /// Read the release stamp without executing the configured runtime.
 pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
@@ -61,14 +64,14 @@ impl Source {
 
     fn api(self) -> &'static str {
         match self {
-            Source::GitHub => "https://api.github.com/repos/lojaquinoo-del/loq-runtime/releases",
+            Source::GitHub => CHANNEL,
             Source::Mirror => "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases",
         }
     }
 
     fn page(self) -> String {
         match self {
-            Source::GitHub => format!("https://github.com/{REPO}/releases"),
+            Source::GitHub => CHANNEL.to_owned(),
             Source::Mirror => "https://git.gtahub.st/skuza/vodka/releases".to_owned(),
         }
     }
@@ -264,7 +267,7 @@ fn allowed_update_url(url: &str) -> bool {
     let host = rest.split('/').next().unwrap_or("");
     matches!(
         host,
-        "api.github.com"
+        "raw.githubusercontent.com"
             | "github.com"
             | "objects.githubusercontent.com"
             | "release-assets.githubusercontent.com"

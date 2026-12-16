@@ -36,14 +36,8 @@ pub(super) fn response_text(response: reqwest::blocking::Response, limit: u64) -
 
 fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
     let client = http_client(Duration::from_secs(20))?;
-    let mut request = client.get(format!("{}{suffix}", source.api()));
-    if source == Source::GitHub {
-        request = request
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28");
-    } else {
-        request = request.header("Accept", "application/json");
-    }
+    let request = client.get(format!("{}{suffix}", source.api()));
+    let request = request.header("Accept", "application/json");
     let name = source.name();
     let response = request
         .send()
@@ -119,9 +113,9 @@ pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
     let suffix = match tag {
         Some(tag) => {
             ensure!(stable(tag).is_some(), "Invalid release tag");
-            format!("/tags/{tag}")
+            format!("/tags/{tag}.json")
         }
-        None => "/latest".to_owned(),
+        None => "/latest.json".to_owned(),
     };
     info(source, fetch(source, &suffix)?, tag)
 }
@@ -145,7 +139,7 @@ fn eligible(source: Source, releases: Vec<GitHubRelease>) -> Vec<UpdateInfo> {
 
 fn list(source: Source) -> Result<Vec<UpdateInfo>> {
     let suffix = match source {
-        Source::GitHub => "?per_page=100",
+        Source::GitHub => "/index.json",
         Source::Mirror => "?limit=100",
     };
     Ok(eligible(source, fetch(source, suffix)?))
@@ -316,7 +310,7 @@ mod tests {
         for nullable in [false, true] {
             let mut json = serde_json::json!({
                 "tag_name":"v0.5.0", "draft":false, "prerelease":false,
-                "html_url":"https://github.com/lojaquinoo-del/loq-runtime/releases/tag/v0.5.0"
+                "html_url":format!("{CHANNEL}/tag/v0.5.0")
             });
             if nullable {
                 json["name"] = serde_json::Value::Null;
@@ -343,5 +337,29 @@ mod tests {
             assert_eq!(first.asset_size, exact.asset_size);
             println!("{source:?}: {} releases through {tag}", history.len());
         }
+    }
+
+    /// Read the published channel files exactly as a check would.
+    #[test]
+    fn channel_files_describe_an_installable_version() {
+        let Some(dir) = std::env::var_os("LOQ_TEST_CHANNEL").map(PathBuf::from) else {
+            eprintln!("LOQ_TEST_CHANNEL not set: skipped");
+            return;
+        };
+        let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+        let latest = info(Source::GitHub, serde_json::from_str(&read("latest.json")).unwrap(), None).unwrap();
+        let tag = format!("v{}", latest.latest_version);
+        let exact = info(Source::GitHub, serde_json::from_str(&read(&format!("tags/{tag}.json"))).unwrap(), Some(&tag)).unwrap();
+        assert_eq!(latest.asset_url, exact.asset_url);
+        let list: Vec<GitHubRelease> = serde_json::from_str(&read("index.json")).unwrap();
+        assert_eq!(list[0].tag_name, tag);
+        for url in [latest.asset_url.as_deref().unwrap(), latest.checksums_url.as_deref().unwrap()] {
+            assert!(allowed_update_url(url), "{url}");
+            assert!(dir.join(url.strip_prefix(CHANNEL).unwrap().trim_start_matches('/')).is_file(), "{url}");
+        }
+        let zip = fs::read(dir.join(format!("download/{tag}/{ASSET_NAME}"))).unwrap();
+        assert_eq!(latest.asset_size, Some(zip.len() as u64));
+        let sums = read(&format!("download/{tag}/{CHECKSUMS_NAME}"));
+        assert_eq!(parse_checksum(&sums, ASSET_NAME).unwrap(), format!("{:x}", Sha256::digest(&zip)));
     }
 }

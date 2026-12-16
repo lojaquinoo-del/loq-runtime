@@ -12,7 +12,7 @@ O motor (`crates/`, `apps/`, `shaders/`) não foi alterado.
 | Painel | `launcher/src/pages/dashboard.ts`, `dashboard.css`, `launcher/src/loq/` |
 | Perfil automático por placa | `launcher/src/loq/profile.ts` |
 | Tema azul, marca e ícone | `theme.css`, `palette.ts`, `shell.ts`, `src-tauri/icons/` |
-| Atualizador aponta para lojaquinoo-del/loq-runtime | `src-tauri/src/updater.rs`, `updater/` |
+| Atualizador lê o branch `atualizacoes` deste repositório | `src-tauri/src/updater.rs`, `updater/`, `scripts/publicar-atualizacao.py` |
 | Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
 
 ## Regras do projeto
