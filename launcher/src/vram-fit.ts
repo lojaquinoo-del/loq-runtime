@@ -84,7 +84,7 @@ function renderMeasured(use: Measured): string {
 }
 
 function renderApply(): string {
-  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue('upscaler_mode'))
+  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue)
   if (!profile || !profileChanges(state.config, settingValue, profile).length) return ''
   return `<div class="fit-profile">
       <span>${esc(l('The automatic profile for your card is not applied yet.', 'O perfil automático da sua placa ainda não foi aplicado.'))}</span>

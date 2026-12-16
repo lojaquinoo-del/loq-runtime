@@ -4,8 +4,9 @@ Versão modificada do launcher do VODKA 0.7.6 (commit 0f331e0), de skuza,
 em 15/12/2026. Código original: https://github.com/skuza-oss/vodka
 Licença: GPL-3.0-or-later, a mesma do original (arquivo LICENSE).
 
-O motor só ganhou o piloto automático (`crates/larp-hle/src/autopilot.rs` e a
-chamada dele em `settings.rs`). O resto de `crates/`, `apps/` e `shaders/` não mudou.
+O motor ganhou o piloto automático, o raio-X (`larp-gpu/src/xray.rs`), um teto menor
+para blocos de cópias em placas pequenas (`ownedslab.rs`) e mais medidas no log.
+O resto de `crates/`, `apps/` e `shaders/` não mudou.
 
 | Parte | Arquivos |
 |---|---|

@@ -94,7 +94,7 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
 
 test('the session report only blames what was measured', () => {
   const empty = { ended: 1, seconds: 600, fps: 30, worstFps: 30, slowFrameMs: 34, hitches: 0, vramPeakMb: null, vramBudgetMb: null, vramFull: null,
-    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, longHitches: 0, draws: null, prepareMs: null, movedMb: null, playSeconds: 600, idleCopiesMb: null, steps: [], others: [], boosted: false, settings: [] }
+    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, longHitches: 0, draws: null, prepareMs: null, movedMb: null, playSeconds: 600, idleCopiesMb: null, ownCopies: null, steps: [], others: [], boosted: false, settings: [] }
   assert.deepEqual(causes(empty), [])
   assert.deepEqual(causes({ ...empty, vramPeakMb: 5427, vramBudgetMb: 5120, cpu: 88, cpuMhz: 1800, others: [{ name: 'chrome.exe', cpu: 30 }] }), ['vram', 'others', 'clock'])
   assert.deepEqual(causes({ ...empty, damagedFile: 'levels.rpf', damagedRecords: 10, commitFreeMinMb: 286 }), ['file', 'commit'])
@@ -155,8 +155,11 @@ test('the default theme is blue everywhere and the orange one cannot return', ()
 
 test('the sharper picture stays when a level is applied', () => {
   const city = profileFor(card('RTX 4050', 6), 'city')
-  assert.equal(withPicture(city, 'quality'), city)
-  assert.equal(withPicture(city, 'native').settings.upscaler_mode, 'native')
-  assert.equal(withPicture(null, 'native'), null)
+  assert.equal(withPicture(city, key => city.settings[key]), city)
+  assert.equal(withPicture(city, () => 'native').settings.upscaler_mode, 'native')
+  assert.equal(withPicture(city, () => '1 level down').settings.texture_detail, '1 level down')
+  const mid = profileFor(card('RTX 3070', 8), 'balanced')
+  assert.equal(withPicture(mid, () => '1 level down').settings.texture_detail, 'default')
+  assert.equal(withPicture(null, () => 'native'), null)
   assert.equal(city.settings.upscaler_mode, 'quality')
 })

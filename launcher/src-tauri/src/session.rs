@@ -69,6 +69,9 @@ pub struct Session {
     /// Most video memory that the engine's copies held without using it.
     #[serde(default)]
     pub idle_copies_mb: Option<u64>,
+    /// Copies that got a buffer of their own, and the ms that making them took.
+    #[serde(default)]
+    pub own_copies: Option<(u64, u64)>,
     /// Where the engine's work per frame went, the dearest first.
     #[serde(default)]
     pub steps: Vec<Step>,
@@ -122,6 +125,7 @@ struct Totals {
     steps: HashMap<String, f64>,
     steps_frames: f64,
     idle_copies: Option<u64>,
+    own_copies: Option<(u64, u64)>,
     frames: f64,
     time: f64,
     worst: Option<f64>,
@@ -203,6 +207,9 @@ impl Totals {
             if let Some(moved) = whole("moved_mb=") {
                 self.moved = Some(moved);
             }
+            if let (Some(count), Some(ms)) = (whole("own_copies="), whole("own_copies_ms=")) {
+                self.own_copies = Some((count, ms));
+            }
             if let (Some(live), Some(kept)) = (whole("copy_heaps_live_mb="), whole("copy_heaps_kept_mb=")) {
                 let idle = kept.saturating_sub(live);
                 self.idle_copies = Some(self.idle_copies.map_or(idle, |old| old.max(idle)));
@@ -272,7 +279,7 @@ impl Totals {
             .filter(|step| step.ms >= 0.1)
             .collect();
         steps.sort_by(|a, b| b.ms.total_cmp(&a.ms).then_with(|| a.name.cmp(&b.name)));
-        steps.truncate(12);
+        steps.truncate(24);
         let share = |total: f64| round(total / f64::from(self.rounds.max(1)));
         let mut others: Vec<_> = self.programs.iter()
             .filter(|(name, _)| !matches!(name.as_str(), "vodka.exe" | "loq-runtime.exe"))
@@ -292,6 +299,7 @@ impl Totals {
             moved_mb: self.moved,
             play_seconds: self.time.round() as u64,
             idle_copies_mb: self.idle_copies,
+            own_copies: self.own_copies,
             steps,
             vram_peak_mb: self.vram.map(|v| v.0),
             vram_budget_mb: self.vram.map(|v| v.1),
@@ -449,9 +457,10 @@ mod tests {
         play(&mut totals, 100, "steps=8.00(60.1) translate_threads=40.50 host_call=1.00(2.0)", 5000);
         play(&mut totals, 50, "steps=2.00(60.1) host_call=1.00(2.0)", 2000);
         totals.line("card memory summary card_mb=1 budget_mb=2 copy_heaps_live_mb=500 copy_heaps_kept_mb=900");
-        totals.line("card memory summary card_mb=1 budget_mb=2 copy_heaps_live_mb=600 copy_heaps_kept_mb=700");
+        totals.line("card memory summary card_mb=1 budget_mb=2 copy_heaps_live_mb=600 copy_heaps_kept_mb=700 own_copies=50 own_copies_ms=12");
         let session = totals.finish();
         assert_eq!((session.fps, session.worst_fps, session.play_seconds, session.idle_copies_mb), (Some(15.0), Some(10.0), 10, Some(400)));
+        assert_eq!(session.own_copies, Some((50, 12)));
         let steps: Vec<_> = session.steps.iter().map(|s| (s.name.as_str(), s.ms)).collect();
         assert_eq!(steps, [("translate_threads", 27.0), ("steps", 6.0), ("host_call", 1.0)]);
     }

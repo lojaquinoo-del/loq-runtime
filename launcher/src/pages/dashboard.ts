@@ -4,7 +4,7 @@ import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
-import { parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
+import { FINER, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
 import {
   History, WINDOW_SECONDS, percentages, runs,
   type Machine, type Metric, type Reading, type Sample, type Status,
@@ -205,7 +205,7 @@ function profileCard(): string {
     return wrap(note(state.hardwarePending ? t('Detecting…')
       : l('Waiting for the game settings file.', 'Aguardando o arquivo de ajustes do jogo.')))
   }
-  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue('upscaler_mode'))
+  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue)
   if (!profile) {
     return wrap(note(l('This card does not need a lighter profile, or its video memory could not be read.',
       'Esta placa não precisa de um perfil mais leve, ou não foi possível ler a memória de vídeo dela.')))
@@ -246,7 +246,7 @@ function profileCard(): string {
 }
 
 export async function applyProfile(): Promise<void> {
-  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue('upscaler_mode'))
+  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue)
   if (!profile || state.setupBusy || state.updateInstalling) return
   const changes = profileChanges(state.config, settingValue, profile)
   const fixGpu = wrongGpu()
@@ -344,12 +344,17 @@ function labCard(): string {
   const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
   const limit = (s: Session) => ({ cap: l('FPS limit', 'Limite de FPS'), gpu: l('Card', 'Placa'), cpu: l('CPU', 'Processador') })[limitedBy(s)!] ?? '—'
   const sharp = settingValue('upscaler_mode') === SHARP
+  const finer = settingValue('texture_detail') === FINER
   const sharpened = (s: Session) => s.settings.includes('upscaler_mode=' + SHARP)
   const rows = past.slice(0, 6).map(s => `<tr><th scope="row">${esc(new Date(s.ended * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}<small>${
-    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
+    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
-    <div class="pilot-row lab-first"><div><b>${esc(l('Sharper picture', 'Imagem mais nítida'))}</b>
+    <div class="pilot-row lab-first"><div><b>${esc(l('Better textures', 'Texturas melhores'))}</b>
+    <p class="profile-note">${esc(l('Streamed textures one level finer. It costs video memory, not much CPU. If the memory fills, the engine lowers distant textures by itself. Takes effect the next time you play.',
+      'Texturas do cenário um nível acima. Custa memória de vídeo, e pouco do processador. Se a memória encher, o motor baixa sozinho as texturas distantes. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${finer ? ' primary' : ''}" id="loq-finer" data-loq="finer" aria-pressed="${finer}">${esc(finer ? l('On', 'Ligadas') : l('Off', 'Desligadas'))}</button></div>
+    <div class="pilot-row"><div><b>${esc(l('Sharper picture', 'Imagem mais nítida'))}</b>
     <p class="profile-note">${esc(l('Renders every pixel of the output instead of enlarging a smaller picture. Trees, wires and edges should look cleaner. It needs more of the card and of its memory, so try it outside the city first. Takes effect the next time you play.',
       'Desenha todos os pontos da imagem em vez de ampliar uma imagem menor. Árvores, fios e bordas devem ficar mais limpos. Exige mais da placa e da memória dela, então teste primeiro fora da cidade. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${sharp ? ' primary' : ''}" id="loq-sharp" data-loq="sharp" aria-pressed="${sharp}">${esc(sharp ? l('On', 'Ligada') : l('Off', 'Desligada'))}</button></div>
@@ -495,6 +500,11 @@ export const dashboardPage: Page = {
     }
     el('loq-lab')!.onclick = event => {
       const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq
+      if (action === 'finer') {
+        applyPreset({ launch: {}, settings: { texture_detail: settingValue('texture_detail') === FINER ? '2 levels down' : FINER } }, l('Better textures', 'Texturas melhores'))
+        draw('loq-lab', labCard())
+        el('loq-finer')?.focus()
+      }
       if (action === 'sharp') {
         applyPreset({ launch: {}, settings: { upscaler_mode: settingValue('upscaler_mode') === SHARP ? 'quality' : SHARP } }, l('Sharper picture', 'Imagem mais nítida'))
         draw('loq-lab', labCard())

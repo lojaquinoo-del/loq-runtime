@@ -6,7 +6,7 @@ export interface Session {
   commitFreeMinMb: number | null; damagedFile: string | null; damagedRecords: number
   pilotMoves: number; pilotLightest: number
   longHitches: number; draws: number | null; prepareMs: number | null; movedMb: number | null
-  playSeconds: number; idleCopiesMb: number | null; steps: { name: string; ms: number }[]
+  playSeconds: number; idleCopiesMb: number | null; ownCopies: [number, number] | null; steps: { name: string; ms: number }[]
   others: { name: string; cpu: number }[]; boosted: boolean; settings: string[]
 }
 
@@ -55,7 +55,7 @@ export function reportText(s: Session, version: string, gpu: string): string {
     `objetos por quadro: ${show(s.draws)} · preparo ${show(s.prepareMs, ' ms')}`,
     `texturas mudadas de lugar: ${show(s.movedMb, ' MB')} · ${show(perMinute(s.movedMb, s), ' MB')} por min`,
     `vram: pico ${show(s.vramPeakMb)} de ${show(s.vramBudgetMb)} MB · cheia em ${show(s.vramFull, '%')}`,
-    `copias paradas na placa: ${show(s.idleCopiesMb, ' MB')}`,
+    `copias paradas na placa: ${show(s.idleCopiesMb, ' MB')} · avulsas ${s.ownCopies ? `${s.ownCopies[0]} em ${s.ownCopies[1]} ms` : '-'}`,
     `raio-x (ms por quadro, somando threads): ${s.steps.map(step => `${step.name} ${step.ms}`).join(' · ') || '-'}`,
     `gpu: ${show(s.gpu, '%')} · ${show(s.gpuWatts, ' W')} · max ${show(s.gpuTemperature, ' C')}`,
     `cpu: ${show(s.cpu, '%')} · jogo ${show(s.engineCpu, '%')} · ${show(s.cpuMhz, ' MHz')}`,
