@@ -1,20 +1,20 @@
 {
-  "tag_name": "v2.5.1",
+  "tag_name": "v2.5.2",
   "draft": false,
   "prerelease": false,
-  "name": "LOQ Runtime 2.5.1",
-  "body": "Novo nível no Perfil automático: Bonito.\n\nSaída em Full HD, texturas mais finas e luz, árvores e cabelo melhores. Pessoas, carros e sombras continuam reduzidos para aliviar o processador. Usa mais memória de vídeo. Se travar, volte para o Cidade.\n\nO motor é o mesmo da 2.5.0.",
-  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.5.1",
+  "name": "LOQ Runtime 2.5.2",
+  "body": "Prioridade para o jogo: as tarefas que preparam cada quadro agora passam na frente dos outros programas. Vem ligada sozinha. No projeto LarpCity isso ganhou de 3,6 a 6,1 ms por quadro na cidade, em outros computadores.\n\nContinua o nível Bonito, que chegou na 2.5.1: Full HD, texturas mais finas e luz, árvores e cabelo melhores.\n\nO motor é o mesmo da 2.5.0.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.5.2",
   "assets": [
     {
       "name": "LOQ-Runtime-win64.zip",
-      "size": 22363020,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.5.1/LOQ-Runtime-win64.zip"
+      "size": 22361110,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.5.2/LOQ-Runtime-win64.zip"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 88,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.5.1/SHA256SUMS.txt"
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.5.2/SHA256SUMS.txt"
     }
   ]
 }
