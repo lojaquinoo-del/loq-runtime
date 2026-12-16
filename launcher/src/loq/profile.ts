@@ -110,6 +110,13 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
     streamBudget: tier === 'mid' ? null : level === 'city' ? CITY_STREAM : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
 }
 
+/** The sharper picture of the lab renders at the output size. It is the player's choice, so the level leaves it alone. */
+export const SHARP = 'native'
+export function withPicture(profile: Edit | null, mode: string): Edit | null {
+  if (!profile || mode !== SHARP) return profile
+  return { ...profile, settings: { ...profile.settings, upscaler_mode: SHARP } }
+}
+
 // Every key that a profile may have replaced, in any level or tier.
 const KNOWN: Edit = { launch: LOQ_PROFILE.launch, settings: { ...LOQ_PROFILE.settings, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss' } }
 

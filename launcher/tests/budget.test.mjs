@@ -12,7 +12,7 @@ registerHooks({
     return next(specifier === './controls' ? specifier + '.ts' : specifier, context)
   },
 })
-const { LOQ_PROFILE, isLightest, profileChanges, profileFor } = await import('../src/loq/profile.ts')
+const { LOQ_PROFILE, isLightest, profileChanges, profileFor, withPicture } = await import('../src/loq/profile.ts')
 const { addSample, measuredVerdict, parseVramUse, withStreamLimit } = await import('../src/loq/vram.ts')
 const { evaluateConfigFit, fitSignature, trimEdits, presetAdvice } = await import('../src/budget.ts')
 const cases = JSON.parse(readFileSync(new URL('budget-cases.json', import.meta.url)))
@@ -100,7 +100,7 @@ function fixture(storage = new Map()) {
     settingsLoaded: true, values: { ...stacked }, pendingSettingWrites: {}, writes: [], evaluateConfigFit, trimEdits, fitSignature,
     tx: (key, ...params) => key.replace(/\{(\d+)\}/g, (_, index) => params[index]), icons: { close: 'X' },
     getLanguage: () => 'en', updateQuickGraphics() {}, saveConfig: async () => {},
-    isLightest, profileChanges, profileFor, addSample, measuredVerdict, parseVramUse, withStreamLimit, storedLevel: () => 'balanced', l: en => en, esc: String, settingValue: key => app.pendingSettingWrites[key] ?? app.values[key] ?? 'default',
+    isLightest, profileChanges, profileFor, withPicture, addSample, measuredVerdict, parseVramUse, withStreamLimit, storedLevel: () => 'balanced', l: en => en, esc: String, settingValue: key => app.pendingSettingWrites[key] ?? app.values[key] ?? 'default',
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     flushSettingWrites() { app.writes.push(app.pendingSettingWrites); app.pendingSettingWrites = {} },
   }
@@ -265,10 +265,10 @@ test('the meter offers the profile until it is applied, then shows the measured 
   assert.doesNotMatch(bar(), /apply-profile/)
   assert.match(bar(), /fit-meter tight/)
   app.ingestVramUse(line(4800))
-  assert.doesNotMatch(bar(), /measured in the game/)
+  assert.doesNotMatch(bar(), /Peak of your last games/)
   app.startVramMeasure()
   app.ingestVramUse(line(4800))
-  assert.match(bar(), /fit-meter fits[^]*measured in the game/)
+  assert.match(bar(), /fit-meter fits[^]*Peak of your last games/)
   app.values.texture_detail = 'default'
-  assert.doesNotMatch(bar(), /measured in the game/)
+  assert.doesNotMatch(bar(), /Peak of your last games/)
 })

@@ -4,7 +4,7 @@ import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
-import { parseUndo, profileChanges, profileFor, undoFor, type Change, type Level } from '../loq/profile'
+import { parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
 import {
   History, WINDOW_SECONDS, percentages, runs,
   type Machine, type Metric, type Reading, type Sample, type Status,
@@ -205,7 +205,7 @@ function profileCard(): string {
     return wrap(note(state.hardwarePending ? t('Detecting…')
       : l('Waiting for the game settings file.', 'Aguardando o arquivo de ajustes do jogo.')))
   }
-  const profile = profileFor(state.hardware, storedLevel())
+  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue('upscaler_mode'))
   if (!profile) {
     return wrap(note(l('This card does not need a lighter profile, or its video memory could not be read.',
       'Esta placa não precisa de um perfil mais leve, ou não foi possível ler a memória de vídeo dela.')))
@@ -246,7 +246,7 @@ function profileCard(): string {
 }
 
 export async function applyProfile(): Promise<void> {
-  const profile = profileFor(state.hardware, storedLevel())
+  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue('upscaler_mode'))
   if (!profile || state.setupBusy || state.updateInstalling) return
   const changes = profileChanges(state.config, settingValue, profile)
   const fixGpu = wrongGpu()
@@ -325,7 +325,7 @@ function sessionCard(): string {
   const s = session
   const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
   const cells: [string, string, string][] = [
-    [l('Average FPS', 'FPS médio'), value(s.fps), l(`${num(Math.max(1, Math.round(s.seconds / 60)))} min of play`, `${num(Math.max(1, Math.round(s.seconds / 60)))} min de jogo`)],
+    [l('Average FPS', 'FPS médio'), value(s.fps), l(`${num(Math.max(1, Math.round((s.playSeconds || s.seconds) / 60)))} min of play`, `${num(Math.max(1, Math.round((s.playSeconds || s.seconds) / 60)))} min de jogo`)],
     [l('Worst stretch', 'Pior trecho'), value(s.worstFps, ' FPS'), ''],
     [l('Peak video memory', 'Pico da memória de vídeo'), s.vramPeakMb == null || s.vramBudgetMb == null ? '—' : `${num(s.vramPeakMb / 1024, 1)} / ${num(s.vramBudgetMb / 1024, 1)} GB`,
       s.vramFull == null ? '' : l(`Full ${num(s.vramFull)}% of the time`, `Cheia em ${num(s.vramFull)}% do tempo`)],
@@ -343,11 +343,17 @@ function labCard(): string {
   const tidied = (s: Session) => !s.settings.includes('texture_tidying=off')
   const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
   const limit = (s: Session) => ({ cap: l('FPS limit', 'Limite de FPS'), gpu: l('Card', 'Placa'), cpu: l('CPU', 'Processador') })[limitedBy(s)!] ?? '—'
+  const sharp = settingValue('upscaler_mode') === SHARP
+  const sharpened = (s: Session) => s.settings.includes('upscaler_mode=' + SHARP)
   const rows = past.slice(0, 6).map(s => `<tr><th scope="row">${esc(new Date(s.ended * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}<small>${
-    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))} · ${num(Math.round(s.seconds / 60))} min</small></th>
+    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
-    <div class="pilot-row lab-first"><div><b>${esc(l('Texture tidying', 'Arrumação de texturas'))}</b>
+    <div class="pilot-row lab-first"><div><b>${esc(l('Sharper picture', 'Imagem mais nítida'))}</b>
+    <p class="profile-note">${esc(l('Renders every pixel of the output instead of enlarging a smaller picture. Trees, wires and edges should look cleaner. It needs more of the card and of its memory, so try it outside the city first. Takes effect the next time you play.',
+      'Desenha todos os pontos da imagem em vez de ampliar uma imagem menor. Árvores, fios e bordas devem ficar mais limpos. Exige mais da placa e da memória dela, então teste primeiro fora da cidade. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${sharp ? ' primary' : ''}" id="loq-sharp" data-loq="sharp" aria-pressed="${sharp}">${esc(sharp ? l('On', 'Ligada') : l('Off', 'Desligada'))}</button></div>
+    <div class="pilot-row"><div><b>${esc(l('Texture tidying', 'Arrumação de texturas'))}</b>
     <p class="profile-note">${esc(l('The engine moves textures around in the video memory to free space. Pausing may reduce freezes, or fill the memory sooner. Play the same route once each way and compare below. Takes effect the next time you play.',
       'O motor muda texturas de lugar na memória de vídeo para abrir espaço. Pausar pode diminuir as travadas ou encher a memória mais cedo. Faça o mesmo trajeto uma vez de cada jeito e compare abaixo. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${on ? ' primary' : ''}" id="loq-tidy" data-loq="tidy" aria-pressed="${on}">${esc(on ? l('On', 'Ligada') : l('Paused', 'Pausada'))}</button></div>
@@ -488,7 +494,13 @@ export const dashboardPage: Page = {
       if ((event.target as Element).closest('[data-loq="copy-session"]')) void copySession()
     }
     el('loq-lab')!.onclick = event => {
-      if (!(event.target as Element).closest('[data-loq="tidy"]')) return
+      const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq
+      if (action === 'sharp') {
+        applyPreset({ launch: {}, settings: { upscaler_mode: settingValue('upscaler_mode') === SHARP ? 'quality' : SHARP } }, l('Sharper picture', 'Imagem mais nítida'))
+        draw('loq-lab', labCard())
+        el('loq-sharp')?.focus()
+      }
+      if (action !== 'tidy') return
       state.config.launch.textureTidying = !state.config.launch.textureTidying
       void saveConfig().catch(() => undefined) // saveConfig reports the error.
       draw('loq-lab', labCard())

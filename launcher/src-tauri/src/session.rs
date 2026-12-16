@@ -11,6 +11,14 @@ pub struct Share {
     pub cpu: f64,
 }
 
+/// A step of the engine's own timing, in ms of work per frame.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Step {
+    pub name: String,
+    pub ms: f64,
+}
+
 /// Anything that was not measured stays absent.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -55,6 +63,15 @@ pub struct Session {
     /// Streamed textures moved to give video memory back, in MB.
     #[serde(default)]
     pub moved_mb: Option<u64>,
+    /// Seconds with the game's world on screen, without menus and loading.
+    #[serde(default)]
+    pub play_seconds: u64,
+    /// Most video memory that the engine's copies held without using it.
+    #[serde(default)]
+    pub idle_copies_mb: Option<u64>,
+    /// Where the engine's work per frame went, the dearest first.
+    #[serde(default)]
+    pub steps: Vec<Step>,
     pub others: Vec<Share>,
     pub boosted: bool,
     /// The settings used, as `key=value`.
@@ -91,8 +108,20 @@ fn after(text: &str, label: &str) -> Option<f64> {
     None
 }
 
+/// Some five seconds of frames, kept once the engine has said what was drawn.
+struct Stretch {
+    frames: f64,
+    us: f64,
+    slow: Option<f64>,
+    steps: Vec<(String, f64)>,
+}
+
 #[derive(Default)]
 struct Totals {
+    pending: Option<Stretch>,
+    steps: HashMap<String, f64>,
+    steps_frames: f64,
+    idle_copies: Option<u64>,
     frames: f64,
     time: f64,
     worst: Option<f64>,
@@ -128,21 +157,33 @@ fn most(old: Option<f64>, new: f64) -> Option<f64> {
 }
 
 impl Totals {
+    fn commit(&mut self) {
+        let Some(stretch) = self.pending.take() else { return };
+        self.frames += stretch.frames;
+        self.time += stretch.us / 1e6;
+        // A few frames are a loading screen, not a stretch of play.
+        if stretch.us >= 1e6 && stretch.frames >= 10.0 {
+            self.worst = least(self.worst, stretch.frames * 1e6 / stretch.us);
+            if let Some(ms) = stretch.slow {
+                self.slow = most(self.slow, ms);
+            }
+        }
+        if !stretch.steps.is_empty() {
+            self.steps_frames += stretch.frames;
+            for (name, ms) in stretch.steps {
+                *self.steps.entry(name).or_default() += ms * stretch.frames;
+            }
+        }
+    }
+
     fn line(&mut self, text: &str) {
         if text.contains("times between presents over") {
             let (Some(frames), Some(us)) = (after(text, "presents over"), after(text, "total interval")) else { return };
             if frames <= 0.0 || us <= 0.0 {
                 return;
             }
-            self.frames += frames;
-            self.time += us / 1e6;
-            // A few frames are a loading screen, not a stretch of play.
-            if us >= 1e6 && frames >= 10.0 {
-                self.worst = least(self.worst, frames * 1e6 / us);
-                if let Some(ms) = after(text, "99th") {
-                    self.slow = most(self.slow, ms);
-                }
-            }
+            self.commit();
+            self.pending = Some(Stretch { frames, us, slow: after(text, "99th"), steps: Vec::new() });
         } else if text.contains("card memory summary") {
             let whole = |label| after(text, label).map(|value| value as u64);
             if let (Some(used), Some(budget)) = (whole("card_mb="), whole("budget_mb="))
@@ -162,6 +203,10 @@ impl Totals {
             if let Some(moved) = whole("moved_mb=") {
                 self.moved = Some(moved);
             }
+            if let (Some(live), Some(kept)) = (whole("copy_heaps_live_mb="), whole("copy_heaps_kept_mb=")) {
+                let idle = kept.saturating_sub(live);
+                self.idle_copies = Some(self.idle_copies.map_or(idle, |old| old.max(idle)));
+            }
         } else if text.contains(" ms/frame (") {
             // "15.9 fps, 62.7 ms/frame (23.4 ms preparing: ...), 6311 draws/frame; ..."
             let draws = text.split_once(" draws/frame").and_then(|(head, _)| head.rsplit(' ').next()?.parse::<f64>().ok());
@@ -169,6 +214,16 @@ impl Totals {
             if draws.is_some_and(|n| n >= 500.0) {
                 self.draws.add(draws);
                 self.prepare.add(after(text, "ms/frame ("));
+                self.commit();
+            } else if draws.is_some() {
+                self.pending = None;
+            }
+        } else if let Some((_, steps)) = text.split_once("frame x-ray, ").and_then(|(_, rest)| rest.split_once(" frames: ")) {
+            if let Some(stretch) = &mut self.pending {
+                stretch.steps = steps.split_whitespace().filter_map(|step| {
+                    let (name, value) = step.split_once('=')?;
+                    Some((name.chars().take(24).collect(), value.split('(').next()?.parse().ok()?))
+                }).collect();
             }
         } else if text.contains("autopilot      step") {
             // The first line is the starting step, not a change.
@@ -209,8 +264,15 @@ impl Totals {
         }
     }
 
-    fn finish(&self) -> Session {
+    fn finish(&mut self) -> Session {
+        self.commit();
         let round = |value: f64| (value * 10.0).round() / 10.0;
+        let mut steps: Vec<_> = self.steps.iter()
+            .map(|(name, sum)| Step { name: name.clone(), ms: round(sum / self.steps_frames.max(1.0)) })
+            .filter(|step| step.ms >= 0.1)
+            .collect();
+        steps.sort_by(|a, b| b.ms.total_cmp(&a.ms).then_with(|| a.name.cmp(&b.name)));
+        steps.truncate(12);
         let share = |total: f64| round(total / f64::from(self.rounds.max(1)));
         let mut others: Vec<_> = self.programs.iter()
             .filter(|(name, _)| !matches!(name.as_str(), "vodka.exe" | "loq-runtime.exe"))
@@ -228,6 +290,9 @@ impl Totals {
             draws: self.draws.get().map(f64::round),
             prepare_ms: self.prepare.get(),
             moved_mb: self.moved,
+            play_seconds: self.time.round() as u64,
+            idle_copies_mb: self.idle_copies,
+            steps,
             vram_peak_mb: self.vram.map(|v| v.0),
             vram_budget_mb: self.vram.map(|v| v.1),
             vram_full: (self.checks > 0.0).then(|| round(100.0 * self.full / self.checks)),
@@ -313,7 +378,7 @@ fn history(base: &Path) -> Vec<Session> {
 
 /// Newest first. Under three minutes there is too little play to compare.
 fn remember(base: &Path, session: Session) -> anyhow::Result<()> {
-    if session.seconds < 180 {
+    if session.play_seconds < 180 {
         return Ok(());
     }
     let mut list = history(base);
@@ -373,15 +438,34 @@ mod tests {
     }
 
     #[test]
+    fn menus_leave_the_rate_alone_and_steps_are_weighed_by_frames() {
+        let mut totals = Totals::default();
+        let play = |totals: &mut Totals, frames: u32, steps: &str, draws: u32| {
+            totals.line(&format!("INFO times between presents over {frames} frames: 99th 50.0, longest 60.0; total interval 5000000 us"));
+            totals.line(&format!("INFO larp_gpu::xray: frame x-ray, ms(calls) per frame over {frames} frames: {steps}"));
+            totals.line(&format!("INFO larp_gpu::host: 1.0 fps, 1.0 ms/frame (9.0 ms preparing: copies 0.0 ms), {draws} draws/frame; dropped"));
+        };
+        play(&mut totals, 150, "steps=99.00(1.0)", 3);
+        play(&mut totals, 100, "steps=8.00(60.1) translate_threads=40.50 host_call=1.00(2.0)", 5000);
+        play(&mut totals, 50, "steps=2.00(60.1) host_call=1.00(2.0)", 2000);
+        totals.line("card memory summary card_mb=1 budget_mb=2 copy_heaps_live_mb=500 copy_heaps_kept_mb=900");
+        totals.line("card memory summary card_mb=1 budget_mb=2 copy_heaps_live_mb=600 copy_heaps_kept_mb=700");
+        let session = totals.finish();
+        assert_eq!((session.fps, session.worst_fps, session.play_seconds, session.idle_copies_mb), (Some(15.0), Some(10.0), 10, Some(400)));
+        let steps: Vec<_> = session.steps.iter().map(|s| (s.name.as_str(), s.ms)).collect();
+        assert_eq!(steps, [("translate_threads", 27.0), ("steps", 6.0), ("host_call", 1.0)]);
+    }
+
+    #[test]
     fn the_history_keeps_the_newest_games_long_enough_to_compare() {
         let dir = tempfile::tempdir().unwrap();
         assert!(history(dir.path()).is_empty());
         for seconds in [60, 200, 300] {
-            remember(dir.path(), Session { seconds, ..Session::default() }).unwrap();
+            remember(dir.path(), Session { play_seconds: seconds, ..Session::default() }).unwrap();
         }
-        assert_eq!(history(dir.path()).iter().map(|s| s.seconds).collect::<Vec<_>>(), [300, 200]);
+        assert_eq!(history(dir.path()).iter().map(|s| s.play_seconds).collect::<Vec<_>>(), [300, 200]);
         for _ in 0..20 {
-            remember(dir.path(), Session { seconds: 999, ..Session::default() }).unwrap();
+            remember(dir.path(), Session { play_seconds: 999, ..Session::default() }).unwrap();
         }
         assert_eq!(history(dir.path()).len(), 12);
     }

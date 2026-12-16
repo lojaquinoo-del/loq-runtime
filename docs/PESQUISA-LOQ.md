@@ -24,6 +24,26 @@ Os 53 intervalos entre resumos de memória, separados em três grupos iguais:
 
 Correlação do FPS: mudança de texturas -0,65; objetos -0,56; memória de vídeo -0,50.
 
+## Partida de 16/12/2026, 04:31 (2.1.0, piloto ligado, arrumação ligada)
+
+29 min no mundo, sem passar pela área dos prédios. O trajeto não é o da linha de
+base, então a comparação é feita por faixa de objetos desenhados:
+
+| Objetos por quadro | 1.9.0 (FPS) | 2.1.0 (FPS) |
+|---|---|---|
+| 2000 a 3500 | 24,9 | 29,1 |
+| 3500 a 5000 | 21,5 | 26,1 |
+| 5000 a 6500 | 19,9 | 23,5 |
+| 6500 a 9000 | 18,5 | 21,0 |
+
+- Memória de vídeo: pico de 5049 MB, dentro do orçamento; antes, 5741 MB.
+- Travadas de 150 ms ou mais, depois do primeiro minuto: 2; antes, 88.
+- Texturas mudadas de lugar: 940 MB; antes, 7192 MB.
+- Leitura: a melhora aparece com a mesma carga na tela. Não dá para separar o
+  piloto do trajeto mais leve para a memória. H3 fica a favor, sem prova. H1
+  continua aberta: não houve partida com a arrumação pausada.
+- O FPS médio da 2.1.0 contava os 12 minutos no menu. Corrigido na 2.2.0.
+
 ## Hipóteses
 
 ### H1. A arrumação de texturas custa FPS e causa travadas (em teste, 2.1.0)
@@ -54,6 +74,13 @@ Correlação do FPS: mudança de texturas -0,65; objetos -0,56; memória de víd
   `submitzones.rs`) e o trabalho das threads que traduzem as listas.
 - Leitura: os valores somam threads diferentes. São trabalho por quadro, não
   fatias do tempo do quadro.
+
+### H5. Os riscos em árvores e fios vêm da ampliação (em teste, 2.2.0)
+- Base: o jogo é desenhado em 848x480 e ampliado para 1280x720. Folhas e fios
+  ficam menores que um ponto da imagem pequena.
+- Teste: `upscaler_mode=native`, que desenha em 1280x720, contra `quality`.
+- Custo: 2,25 vezes mais pontos. Confirma se os riscos diminuem. Só fica se o FPS
+  e a memória aguentarem.
 
 ## Áreas
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor } from '../src/loq/profile.ts'
+import { LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
 import { causes, limitedBy, perMinute, reportText } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
@@ -94,7 +94,7 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
 
 test('the session report only blames what was measured', () => {
   const empty = { ended: 1, seconds: 600, fps: 30, worstFps: 30, slowFrameMs: 34, hitches: 0, vramPeakMb: null, vramBudgetMb: null, vramFull: null,
-    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, longHitches: 0, draws: null, prepareMs: null, movedMb: null, others: [], boosted: false, settings: [] }
+    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, longHitches: 0, draws: null, prepareMs: null, movedMb: null, playSeconds: 600, idleCopiesMb: null, steps: [], others: [], boosted: false, settings: [] }
   assert.deepEqual(causes(empty), [])
   assert.deepEqual(causes({ ...empty, vramPeakMb: 5427, vramBudgetMb: 5120, cpu: 88, cpuMhz: 1800, others: [{ name: 'chrome.exe', cpu: 30 }] }), ['vram', 'others', 'clock'])
   assert.deepEqual(causes({ ...empty, damagedFile: 'levels.rpf', damagedRecords: 10, commitFreeMinMb: 286 }), ['file', 'commit'])
@@ -108,8 +108,8 @@ test('the session report only blames what was measured', () => {
 test('the limit is named only when the readings are clear', () => {
   const s = (fps, gpu, settings = ['frame_rate=30']) => limitedBy({ fps, gpu, settings })
   assert.deepEqual([s(29.5, 60), s(20, 66), s(20, 97), s(20, 88), s(20, null), s(null, 50)], ['cap', 'cpu', 'gpu', null, null, null])
-  assert.equal(perMinute(91, { seconds: 2400 }), 2.3)
-  assert.equal(perMinute(null, { seconds: 2400 }), null)
+  assert.equal(perMinute(91, { playSeconds: 2400 }), 2.3)
+  assert.equal(perMinute(null, { playSeconds: 2400 }), null)
 })
 
 test('only known programs get advice about closing them', () => {
@@ -151,4 +151,12 @@ test('the default theme is blue everywhere and the orange one cannot return', ()
   for (const source of sources) assert.doesNotMatch(source, /buildThemeForPreset\('ember'\)|id: 'ember'/)
   assert.match(sources[3], /buildThemeForPreset\('loq'\)/)
   assert.doesNotMatch(readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8'), /data-theme="ember"/)
+})
+
+test('the sharper picture stays when a level is applied', () => {
+  const city = profileFor(card('RTX 4050', 6), 'city')
+  assert.equal(withPicture(city, 'quality'), city)
+  assert.equal(withPicture(city, 'native').settings.upscaler_mode, 'native')
+  assert.equal(withPicture(null, 'native'), null)
+  assert.equal(city.settings.upscaler_mode, 'quality')
 })

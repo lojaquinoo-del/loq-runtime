@@ -2,7 +2,7 @@ import { evaluateConfigFit, fitSignature, trimEdits, type ConfigFit } from './bu
 import { icons } from './controls'
 import { applyPreset } from './graphics-presets'
 import { getLanguage } from './i18n'
-import { isLightest, profileChanges, profileFor } from './loq/profile'
+import { isLightest, profileChanges, profileFor, withPicture } from './loq/profile'
 import { addSample, measuredVerdict, parseVramUse, withStreamLimit, type Measured } from './loq/vram'
 import { storedLevel } from './loq/level'
 import { l } from './loq/text'
@@ -71,9 +71,11 @@ function renderMeasured(use: Measured): string {
   const scale = Math.max(use.used, use.budget) * 1.08
   const text = verdict === 'fits' ? l('It fit in the card with these settings.', 'Coube na placa com estes ajustes.')
     : verdict === 'tight' ? l('It fit, but very close to the limit.', 'Coube, mas muito perto do limite.')
-    : l('It went over the limit. Try the Lightest level on the Dashboard.', 'Passou do limite. Tente o nível Mais leve no Painel.')
+    : storedLevel() === 'city'
+    ? l('It went over the limit at some point. You already use the lightest level, City. This is not the use right now.', 'Passou do limite em algum momento. Você já usa o nível mais leve de todos, o Cidade. Não é o uso de agora.')
+    : l('It went over the limit at some point. Try the City level on the Dashboard. This is not the use right now.', 'Passou do limite em algum momento. Tente o nível Cidade no Painel. Não é o uso de agora.')
   return `<div class="fit-meter ${verdict}">
-    <div class="fit-summary"><strong>${esc(l('VRAM measured in the game', 'VRAM medida no jogo'))}</strong>
+    <div class="fit-summary"><strong>${esc(l('Peak of your last games', 'Pico das suas últimas partidas'))}</strong>
       <span>${esc(l(`Peak ${gb(use.used)} / ${gb(use.budget)} GB`, `Pico de ${gb(use.used)} / ${gb(use.budget)} GB`))}</span></div>
     <div class="fit-track" aria-hidden="true" style="--limit:${100 * use.budget / scale}%"><i style="width:${100 * use.used / scale}%;--shade:90%"></i></div>
     <div class="fit-reason">${esc(text)}</div>
@@ -82,7 +84,7 @@ function renderMeasured(use: Measured): string {
 }
 
 function renderApply(): string {
-  const profile = profileFor(state.hardware, storedLevel())
+  const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue('upscaler_mode'))
   if (!profile || !profileChanges(state.config, settingValue, profile).length) return ''
   return `<div class="fit-profile">
       <span>${esc(l('The automatic profile for your card is not applied yet.', 'O perfil automático da sua placa ainda não foi aplicado.'))}</span>

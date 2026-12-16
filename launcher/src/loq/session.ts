@@ -6,6 +6,7 @@ export interface Session {
   commitFreeMinMb: number | null; damagedFile: string | null; damagedRecords: number
   pilotMoves: number; pilotLightest: number
   longHitches: number; draws: number | null; prepareMs: number | null; movedMb: number | null
+  playSeconds: number; idleCopiesMb: number | null; steps: { name: string; ms: number }[]
   others: { name: string; cpu: number }[]; boosted: boolean; settings: string[]
 }
 
@@ -27,7 +28,7 @@ export function causes(s: Session): Cause[] {
 }
 
 export const perMinute = (count: number | null, s: Session): number | null =>
-  count == null || s.seconds < 60 ? null : Math.round(count / (s.seconds / 60) * 10) / 10
+  count == null || s.playSeconds < 60 ? null : Math.round(count / (s.playSeconds / 60) * 10) / 10
 
 /**
  * What limited the rate. A card with time to spare while the rate is under its
@@ -47,13 +48,15 @@ export function reportText(s: Session, version: string, gpu: string): string {
   const show = (value: number | null, unit = '') => value == null ? '-' : value + unit
   return [
     `LOQ Runtime ${version} · ${gpu}`,
-    `tempo: ${Math.round(s.seconds / 60)} min`,
+    `tempo jogando: ${Math.round(s.playSeconds / 60)} min (aberto: ${Math.round(s.seconds / 60)} min)`,
     `fps: media ${show(s.fps)} · pior trecho ${show(s.worstFps)} · quadro lento (p99) ${show(s.slowFrameMs, ' ms')} · travadas ${s.hitches}`,
     `travadas longas (150 ms ou mais): ${s.longHitches} · ${show(perMinute(s.longHitches, s))} por min`,
     `gargalo: ${{ cap: 'nenhum, no limite de FPS', gpu: 'placa', cpu: 'processador' }[limitedBy(s)!] ?? 'sem resposta clara'}`,
     `objetos por quadro: ${show(s.draws)} · preparo ${show(s.prepareMs, ' ms')}`,
     `texturas mudadas de lugar: ${show(s.movedMb, ' MB')} · ${show(perMinute(s.movedMb, s), ' MB')} por min`,
     `vram: pico ${show(s.vramPeakMb)} de ${show(s.vramBudgetMb)} MB · cheia em ${show(s.vramFull, '%')}`,
+    `copias paradas na placa: ${show(s.idleCopiesMb, ' MB')}`,
+    `raio-x (ms por quadro, somando threads): ${s.steps.map(step => `${step.name} ${step.ms}`).join(' · ') || '-'}`,
     `gpu: ${show(s.gpu, '%')} · ${show(s.gpuWatts, ' W')} · max ${show(s.gpuTemperature, ' C')}`,
     `cpu: ${show(s.cpu, '%')} · jogo ${show(s.engineCpu, '%')} · ${show(s.cpuMhz, ' MHz')}`,
     `ram livre minima: ${s.ramFreeMin == null ? '-' : (s.ramFreeMin / 2 ** 30).toFixed(1) + ' GB'}`,
