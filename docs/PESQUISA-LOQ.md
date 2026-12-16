@@ -142,3 +142,16 @@ cada volta. Ordem: base, mais núcleos, base, árvores, base, gerador 2x. Cada o
 O limite de FPS vai a 60 em todas as voltas e a distância, as pessoas e o trânsito
 ficam fixos. Só há vencedor com 3 voltas ou mais, diferença de 3% ou mais e pelo
 menos 75% das voltas concordando. Código: `crates/larp-hle/src/autolab.rs`.
+
+## Projetos estudados
+
+### Leila Winter Update (tshado, GPL-3.0), lido em 16/12/2026
+Motor do larpcity/larp com 41 patches. Só leitura do código; nada foi copiado.
+
+| Ideia | Serve aqui? |
+|---|---|
+| Modelo do DLSS por modo: K em Qualidade, M em Desempenho, L em Ultra (patch 26) | Usamos K em Qualidade, igual. Mas a nossa entrada é de 848x480, tamanho em que ele usaria M ou L. Candidato para os pontinhos das árvores (H6) |
+| Menos memória de cenário com o gerador de quadros ligado (38) | Daria 1288 MB nesta placa. O perfil Cidade já usa 850 |
+| Descritores antigos apagados (41) | O nosso motor já faz |
+| Tabela de shaders com trava de leitura (10), espera de pipeline dividida (15) | O nosso usa trava única. Ganho pequeno: só 2 das 52 travadas longas da última partida esperaram pipeline |
+| 48% da placa para o cenário (34) | Só para 8 GB ou mais |
