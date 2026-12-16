@@ -217,6 +217,12 @@ pub(crate) fn fresh_figures() -> Option<Figures> {
     })
 }
 
+/// For the automatic test (`larp_hle::autolab`): the draws made since the
+/// start, and the card's bytes in use.
+pub fn lab_counts() -> (u64, u64) {
+    (crate::draw::drawn(), figures().map_or(0, |f| f.used))
+}
+
 /// The card's memory as the layer goes by it this frame; `None`: the
 /// system reports no figures.
 pub(crate) fn figures() -> Option<Figures> {

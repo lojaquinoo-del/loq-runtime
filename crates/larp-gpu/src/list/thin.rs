@@ -1650,9 +1650,28 @@ fn threads_for(logical: usize, physical: usize, explicit: Option<usize>) -> usiz
 fn threads() -> usize {
     static COUNT: OnceLock<usize> = OnceLock::new();
     *COUNT.get_or_init(|| {
+        let n = usual_threads();
+        if super::autolab_enabled() { n.max(LAB_THREADS) } else { n }
+    })
+}
+
+/// The threads of a run without the automatic test.
+fn usual_threads() -> usize {
+    static COUNT: OnceLock<usize> = OnceLock::new();
+    *COUNT.get_or_init(|| {
         let explicit = std::env::var("LARP_THIN_THREADS").ok().and_then(|s| s.trim().parse().ok());
         threads_for(crate::host::effective_frame_threads(), TOPOLOGY.get().map_or(0, |t| t.0), explicit)
     })
+}
+
+/// The threads of the automatic test's widest arm (`larp_hle::autolab`).
+const LAB_THREADS: usize = 10;
+
+/// The threads that may take work, by number: those past it stand aside.
+static ALLOWED: AtomicUsize = AtomicUsize::new(usize::MAX);
+
+pub(super) fn allow(most: Option<usize>) {
+    ALLOWED.store(most.unwrap_or_else(usual_threads), Release);
 }
 
 #[cfg(test)]
@@ -1666,6 +1685,9 @@ pub(super) fn priority() -> i32 {
 
 fn start() {
     let n = threads();
+    if super::autolab_enabled() {
+        allow(None);
+    }
     let prio_mode = priority_mode();
     let fast_cores = fast_cores_enabled();
     let by_size = largest_first();
@@ -1687,6 +1709,19 @@ fn start() {
                     let mut ready = held(&READY);
                     let mut tried_restore = false;
                     loop {
+                        if i >= ALLOWED.load(Acquire) {
+                            // Off the queue's condition, so that a wake-up never ends
+                            // here: one that did is passed on.
+                            drop(ready);
+                            WORK.notify_one();
+                            if WORKER_SLOTS[slot].is_boosted() {
+                                WORKER_SLOTS[slot].ensure_normal();
+                            }
+                            while i >= ALLOWED.load(Acquire) {
+                                std::thread::sleep(std::time::Duration::from_millis(20));
+                            }
+                            ready = held(&READY);
+                        }
                         let submitting = SUBMITTING.load(Acquire) != 0;
                         let capped = !ready.queue.is_empty() && !submitting
                             && ACTIVE_WORKERS.load(Acquire) >= background_limit(n, stream_pressure());
