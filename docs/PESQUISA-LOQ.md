@@ -187,3 +187,7 @@ O jogo mais novo testado por eles ainda não passa da tela inicial, numa RTX 509
 Não tem mapa de desempenho para cidade aberta: grava listas, descritores e shaders de forma mais simples que o nosso.
 O nosso já tem o equivalente do que interessava: destile na placa, pipelines de partidas anteriores prontos
 antes do uso e `monitorx`/`mwaitx`. Nada a aplicar.
+
+### xbox-emulator, continuação do TomBox (GPL-3.0), visto em 16/12/2026
+Emulador geral. O README diz que GTA VI nunca rodou nele, e que faltam mesh shaders e shaders sem
+assinatura, que o nosso já trata. Lido o README e a estrutura, não o código inteiro. Nada a aplicar.
