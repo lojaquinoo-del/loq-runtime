@@ -34,6 +34,11 @@ pub struct Session {
     pub cpu_mhz: Option<f64>,
     pub ram_free_min: Option<f64>,
     pub engine_cpu: Option<f64>,
+    /// Least RAM plus pagefile that Windows still had to give, in MB.
+    pub commit_free_min_mb: Option<u64>,
+    /// Game file with records that could not be unpacked.
+    pub damaged_file: Option<String>,
+    pub damaged_records: u64,
     pub others: Vec<Share>,
     pub boosted: bool,
     /// The settings used, as `key=value`.
@@ -88,6 +93,9 @@ struct Totals {
     ram_free: Option<f64>,
     programs: HashMap<String, f64>,
     rounds: u32,
+    commit_free: Option<u64>,
+    damaged: Option<String>,
+    damaged_records: u64,
 }
 
 fn least(old: Option<f64>, new: f64) -> Option<f64> {
@@ -121,10 +129,19 @@ impl Totals {
             {
                 self.vram = Some((used, budget));
             }
+            if let Some(free) = whole("pc_commit_free_mb=") {
+                self.commit_free = Some(self.commit_free.map_or(free, |old| old.min(free)));
+            }
             if let (Some(checks), Some(full)) = (after(text, "budget_samples="), after(text, "at_budget_samples=")) {
                 self.checks += checks;
                 self.full += full;
             }
+        } else if text.contains("dstorage: request failed: zlib")
+            && let Some((name, _)) = text.split_once("archive=\"").and_then(|(_, rest)| rest.split_once('"'))
+        {
+            // The engine has already read the record twice by now.
+            self.damaged.get_or_insert_with(|| name.chars().take(80).collect());
+            self.damaged_records += 1;
         } else if text.contains("hitch: frame interval exceeded threshold") {
             self.hitches += 1;
         }
@@ -179,6 +196,9 @@ impl Totals {
             ram_free_min: self.ram_free,
             engine_cpu: self.programs.get("vodka.exe").map(|total| share(*total)),
             others,
+            commit_free_min_mb: self.commit_free,
+            damaged_file: self.damaged.clone(),
+            damaged_records: self.damaged_records,
             ..Session::default()
         }
     }
@@ -263,6 +283,22 @@ mod tests {
         assert_eq!((session.vram_peak_mb, session.vram_budget_mb, session.vram_full), (Some(5427), Some(5120), Some(12.5)));
         assert_eq!(session.hitches, 1);
         assert_eq!(session.gpu, None);
+    }
+
+    #[test]
+    fn damaged_records_and_the_least_commit_are_kept() {
+        let mut totals = Totals::default();
+        totals.line("card memory summary pc_ram_free_mb=1956 pc_commit_free_mb=3319 card_mb=5255 budget_mb=5152");
+        totals.line("card memory summary pc_ram_free_mb=1200 pc_commit_free_mb=286 card_mb=5255 budget_mb=5152");
+        totals.line("card memory summary pc_ram_free_mb=1956 pc_commit_free_mb=900 card_mb=5255 budget_mb=5152");
+        // A retry alone may still succeed.
+        totals.line("dstorage: retried archive read with zlib-rs archive=\"levels.rpf\" offset=1 recovered=true");
+        assert_eq!(totals.finish().damaged_file, None);
+        for _ in 0..2 {
+            totals.line("dstorage: request failed: zlib (unknown compression method) options=0x1 archive=\"levels.rpf\" offset=38685593728");
+        }
+        let session = totals.finish();
+        assert_eq!((session.commit_free_min_mb, session.damaged_file.as_deref(), session.damaged_records), (Some(286), Some("levels.rpf"), 2));
     }
 
     #[test]

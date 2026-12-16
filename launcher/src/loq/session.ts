@@ -3,13 +3,17 @@ export interface Session {
   vramPeakMb: number | null; vramBudgetMb: number | null; vramFull: number | null
   gpu: number | null; gpuWatts: number | null; gpuTemperature: number | null
   cpu: number | null; cpuMhz: number | null; ramFreeMin: number | null; engineCpu: number | null
+  commitFreeMinMb: number | null; damagedFile: string | null; damagedRecords: number
   others: { name: string; cpu: number }[]; boosted: boolean; settings: string[]
 }
 
 /** What held the game back, worst first. Only from what was measured. */
-export type Cause = 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
+export type Cause = 'file' | 'commit' | 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
 export function causes(s: Session): Cause[] {
   const found: Cause[] = []
+  if (s.damagedFile) found.push('file')
+  // Windows can refuse memory to any program from here on.
+  if (s.commitFreeMinMb != null && s.commitFreeMinMb < 1536) found.push('commit')
   if ((s.vramPeakMb ?? 0) > (s.vramBudgetMb ?? Infinity) || (s.vramFull ?? 0) >= 10) found.push('vram')
   if (s.others.reduce((sum, program) => sum + program.cpu, 0) >= 12) found.push('others')
   // Windows reports the average of all cores. Under load this CPU class runs well above 2.2 GHz.
@@ -31,6 +35,8 @@ export function reportText(s: Session, version: string, gpu: string): string {
     `gpu: ${show(s.gpu, '%')} · ${show(s.gpuWatts, ' W')} · max ${show(s.gpuTemperature, ' C')}`,
     `cpu: ${show(s.cpu, '%')} · jogo ${show(s.engineCpu, '%')} · ${show(s.cpuMhz, ' MHz')}`,
     `ram livre minima: ${s.ramFreeMin == null ? '-' : (s.ramFreeMin / 2 ** 30).toFixed(1) + ' GB'}`,
+    `memoria total livre minima: ${show(s.commitFreeMinMb, ' MB')}`,
+    `arquivo com defeito: ${s.damagedFile ? `${s.damagedFile} (${s.damagedRecords})` : '-'}`,
     `outros programas: ${s.others.map(program => `${program.name} ${program.cpu}%`).join(', ') || '-'}`,
     `modo desempenho pelo app: ${s.boosted ? 'sim' : 'nao'}`,
     `ajustes: ${s.settings.join(' ')}`,

@@ -82,9 +82,10 @@ test('Smooth lifts the limit, generates frames and can be left again', () => {
 test('City keeps the picture of Lightest and the other levels undo it', () => {
   const loq = card('NVIDIA GeForce RTX 4050 Laptop GPU', 6)
   const city = profileFor(loq, 'city'), lightest = profileFor(loq, 'lightest')
-  assert.deepEqual(city.launch, lightest.launch)
+  assert.deepEqual({ ...city.launch, streamBudget: 1000 }, lightest.launch)
+  assert.equal(city.launch.streamBudget, 850)
   for (const key of ['texture_detail', 'upscaler', 'upscaler_mode', 'frame_rate', 'frame_generation']) assert.equal(city.settings[key], lightest.settings[key])
-  assert.deepEqual([city.settings.draw_scale, city.settings.crowd_density, city.settings.bvh_quality], ['40%', '25%', 'low'])
+  assert.deepEqual([city.settings.draw_scale, city.settings.crowd_density, city.settings.bvh_quality], ['30%', '25%', 'low'])
   for (const level of ['balanced', 'lightest', 'smooth']) assert.equal(profileFor(loq, level).settings.bvh_quality, 'default')
   assert.equal(lightest.settings.tree_quality, 'low')
   const source = readFileSync(new URL('../../crates/larp-game/src/settings.rs', import.meta.url), 'utf8')
@@ -93,9 +94,11 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
 
 test('the session report only blames what was measured', () => {
   const empty = { ended: 1, seconds: 600, fps: 30, worstFps: 30, slowFrameMs: 34, hitches: 0, vramPeakMb: null, vramBudgetMb: null, vramFull: null,
-    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, others: [], boosted: false, settings: [] }
+    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, others: [], boosted: false, settings: [] }
   assert.deepEqual(causes(empty), [])
   assert.deepEqual(causes({ ...empty, vramPeakMb: 5427, vramBudgetMb: 5120, cpu: 88, cpuMhz: 1800, others: [{ name: 'chrome.exe', cpu: 30 }] }), ['vram', 'others', 'clock'])
+  assert.deepEqual(causes({ ...empty, damagedFile: 'levels.rpf', damagedRecords: 10, commitFreeMinMb: 286 }), ['file', 'commit'])
+  assert.deepEqual(causes({ ...empty, commitFreeMinMb: 4000 }), [])
   assert.deepEqual(causes({ ...empty, worstFps: 11, gpu: 60 }), ['cpu'])
   assert.deepEqual(causes({ ...empty, worstFps: 20, gpu: 97 }), ['gpu'])
   assert.match(reportText(empty, '1.8.0', 'RTX 4050'), /fps: media 30 · pior trecho 30/)

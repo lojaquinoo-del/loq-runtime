@@ -33,6 +33,11 @@ const CITY_LOW: Values = {
   bvh_quality: 'low',
   rt_lod_light_shadows: 'off',
 }
+// Measured for 49 minutes on the LOQ with 40% and 1000 MB: 5.2 to 5.9 GB in use
+// of 5.0, and 13 FPS at 7400 draws a frame against 28 FPS at 2800.
+const CITY_DRAW = '30%'
+const CITY_STREAM = 850
+
 // Coming back from the lightest level must also undo its engine settings.
 const ENGINE_DEFAULT = Object.fromEntries(Object.keys({ ...ENGINE_LOW, ...CITY_LOW }).map(key => [key, 'default']))
 
@@ -98,11 +103,11 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
   const light = level !== 'balanced'
   Object.assign(settings, ENGINE_DEFAULT)
   if (light) Object.assign(settings, ENGINE_LOW, { draw_scale: '50%', crowd_density: '40%', traffic_density: '40%' })
-  if (level === 'city') Object.assign(settings, CITY_LOW, { draw_scale: '40%', crowd_density: '25%', traffic_density: '25%' })
+  if (level === 'city') Object.assign(settings, CITY_LOW, { draw_scale: CITY_DRAW, crowd_density: '25%', traffic_density: '25%' })
   if (light) settings.upscaler_mode = 'quality'
   if (level === 'smooth') Object.assign(settings, smoothSettings(hw!))
   return { launch: { ...LOQ_PROFILE.launch, ...(light ? { resolution: '1280x720' } : {}),
-    streamBudget: tier === 'mid' ? null : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
+    streamBudget: tier === 'mid' ? null : level === 'city' ? CITY_STREAM : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
 }
 
 // Every key that a profile may have replaced, in any level or tier.
