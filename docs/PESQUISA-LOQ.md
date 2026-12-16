@@ -133,3 +133,12 @@ memória de vídeo de 5330 MB.
 | Ritmo dos quadros | Medido em travadas longas por minuto |
 | Gargalo | Mostrado por partida desde a 2.1.0 |
 | Otimizador | Piloto automático, desde a 2.0.0 |
+
+## Método: teste automático (2.5.0)
+
+Uma partida só. O motor troca de opção a cada 30 s e descarta os 8 s iniciais de
+cada volta. Ordem: base, mais núcleos, base, árvores, base, gerador 2x. Cada opção
+é comparada com a média das duas bases vizinhas, porque a rua muda a cada minuto.
+O limite de FPS vai a 60 em todas as voltas e a distância, as pessoas e o trânsito
+ficam fixos. Só há vencedor com 3 voltas ou mais, diferença de 3% ou mais e pelo
+menos 75% das voltas concordando. Código: `crates/larp-hle/src/autolab.rs`.

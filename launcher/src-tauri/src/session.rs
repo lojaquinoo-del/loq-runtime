@@ -19,6 +19,23 @@ pub struct Step {
     pub ms: f64,
 }
 
+/// One option of the engine's automatic test against the turns without it
+/// right before and after, averaged over its turns.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Trial {
+    pub arm: String,
+    pub turns: u32,
+    /// Of them, those where the option was the faster one.
+    pub faster: u32,
+    pub fps: f64,
+    pub base_fps: f64,
+    pub long: f64,
+    pub base_long: f64,
+    pub card_mb: f64,
+    pub base_card_mb: f64,
+}
+
 /// Anything that was not measured stays absent.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -72,6 +89,9 @@ pub struct Session {
     /// Copies that got a buffer of their own, and the ms that making them took.
     #[serde(default)]
     pub own_copies: Option<(u64, u64)>,
+    /// Results of the automatic test, if this game was one.
+    #[serde(default)]
+    pub trials: Vec<Trial>,
     /// Where the engine's work per frame went, the dearest first.
     #[serde(default)]
     pub steps: Vec<Step>,
@@ -119,8 +139,49 @@ struct Stretch {
     steps: Vec<(String, f64)>,
 }
 
+struct Turn {
+    arm: String,
+    fps: f64,
+    long: f64,
+    card_mb: f64,
+}
+
+/// Each option's turn counts only between two base turns: a street changes by
+/// the minute, so what stands beside it is what it is compared with.
+fn trials(turns: &[Turn]) -> Vec<Trial> {
+    let mut list: Vec<Trial> = Vec::new();
+    for w in turns.windows(3) {
+        let [before, turn, after] = w else { continue };
+        if before.arm != "base" || after.arm != "base" || turn.arm == "base" {
+            continue;
+        }
+        let mean = |of: fn(&Turn) -> f64| (of(before) + of(after)) / 2.0;
+        let at = list.iter().position(|t| t.arm == turn.arm).unwrap_or_else(|| {
+            list.push(Trial { arm: turn.arm.clone(), ..Trial::default() });
+            list.len() - 1
+        });
+        let trial = &mut list[at];
+        trial.turns += 1;
+        trial.faster += u32::from(turn.fps > mean(|t| t.fps));
+        trial.fps += turn.fps;
+        trial.base_fps += mean(|t| t.fps);
+        trial.long += turn.long;
+        trial.base_long += mean(|t| t.long);
+        trial.card_mb += turn.card_mb;
+        trial.base_card_mb += mean(|t| t.card_mb);
+    }
+    for t in &mut list {
+        let n = f64::from(t.turns);
+        for value in [&mut t.fps, &mut t.base_fps, &mut t.long, &mut t.base_long, &mut t.card_mb, &mut t.base_card_mb] {
+            *value = (*value / n * 10.0).round() / 10.0;
+        }
+    }
+    list
+}
+
 #[derive(Default)]
 struct Totals {
+    turns: Vec<Turn>,
     pending: Option<Stretch>,
     steps: HashMap<String, f64>,
     steps_frames: f64,
@@ -232,6 +293,12 @@ impl Totals {
                     Some((name.chars().take(24).collect(), value.split('(').next()?.parse().ok()?))
                 }).collect();
             }
+        } else if let Some((_, turn)) = text.split_once("autolab        arm=") {
+            if let (Some(arm), Some(fps), Some(long), Some(card_mb)) =
+                (turn.split_whitespace().next(), after(turn, "fps="), after(turn, "long="), after(turn, "card_mb="))
+            {
+                self.turns.push(Turn { arm: arm.chars().take(16).collect(), fps, long, card_mb });
+            }
         } else if text.contains("autopilot      step") {
             // The first line is the starting step, not a change.
             self.pilot_steps += 1;
@@ -300,6 +367,7 @@ impl Totals {
             play_seconds: self.time.round() as u64,
             idle_copies_mb: self.idle_copies,
             own_copies: self.own_copies,
+            trials: trials(&self.turns),
             steps,
             vram_peak_mb: self.vram.map(|v| v.0),
             vram_budget_mb: self.vram.map(|v| v.1),
@@ -463,6 +531,26 @@ mod tests {
         assert_eq!(session.own_copies, Some((50, 12)));
         let steps: Vec<_> = session.steps.iter().map(|s| (s.name.as_str(), s.ms)).collect();
         assert_eq!(steps, [("translate_threads", 27.0), ("steps", 6.0), ("host_call", 1.0)]);
+    }
+
+    #[test]
+    fn an_option_is_compared_with_the_turns_beside_it() {
+        let mut totals = Totals::default();
+        let mut turn = |arm: &str, fps: f64, card: u32| totals.line(&format!(
+            "autolab        arm={arm} fps={fps:.2} p95_ms=60.0 long=1 draws=5000 card_mb={card} seconds=22.0"));
+        turn("base", 20.0, 5000);
+        turn("cores", 24.0, 5000);
+        // The street gets heavier: the next option is not blamed for it.
+        turn("base", 10.0, 5200);
+        turn("trees", 9.0, 5400);
+        turn("base", 10.0, 5200);
+        turn("cores", 9.0, 5200);
+        turn("base", 10.0, 5200);
+        turn("frames", 10.0, 5600);
+        let list = totals.finish().trials;
+        assert_eq!(list.iter().map(|t| (t.arm.as_str(), t.turns, t.faster, t.fps, t.base_fps)).collect::<Vec<_>>(),
+            [("cores", 2, 1, 16.5, 12.5), ("trees", 1, 0, 9.0, 10.0)]);
+        assert_eq!((list[1].card_mb, list[1].base_card_mb, list[1].long), (5400.0, 5200.0, 1.0));
     }
 
     #[test]

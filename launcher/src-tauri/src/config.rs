@@ -114,6 +114,8 @@ pub struct LaunchOptions {
     /// Ten threads to translate the game's lists. The engine counts half of the
     /// performance threads only, so on a hybrid CPU the other cores stay out.
     pub more_translators: bool,
+    /// The engine tries a few settings in turns during the game and compares them.
+    pub autolab: bool,
     pub gpu_crash_diagnostics: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
@@ -158,6 +160,7 @@ impl Default for LaunchOptions {
             autopilot: true,
             texture_tidying: true,
             more_translators: false,
+            autolab: false,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,

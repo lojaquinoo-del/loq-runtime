@@ -10,7 +10,7 @@ import {
   type Machine, type Metric, type Reading, type Sample, type Status,
 } from '../loq/sensors'
 import { storedLevel, storeLevel } from '../loq/level'
-import { causes, limitedBy, perMinute, reportText, type Cause, type Session } from '../loq/session'
+import { causes, limitedBy, perMinute, reportText, verdict, type Cause, type Session, type Trial } from '../loq/session'
 import { friendlyName, kindOf, type Program } from '../loq/programs'
 import { l } from '../loq/text'
 import { compactGpuName, el, formatChoiceLabel, selectedRuntimes, settingValue } from '../render'
@@ -338,7 +338,25 @@ function sessionCard(): string {
       : `<p class="profile-note">${esc(l('Nothing stood out in this game.', 'Nada fora do normal nesta partida.'))}</p>`}`
 }
 
+function trialRow(t: Trial): string {
+  const names: Record<string, string> = { cores: l('More cores', 'Mais núcleos'), trees: l('Full trees', 'Árvores completas'), frames: l('Frame generation 2x', 'Geração de quadros 2x') }
+  const gain = num((t.fps / t.baseFps - 1) * 100, 0)
+  // Frame generation shows two frames for each of the game's.
+  const shown = t.arm === 'frames' ? l(` (${num(t.fps * 2, 0)} on screen)`, ` (${num(t.fps * 2, 0)} na tela)`) : ''
+  const says = { few: l('Too few turns yet', 'Poucas voltas ainda'), better: l('Faster', 'Mais rápido'), worse: l('Slower', 'Mais lento'),
+    same: l('No difference', 'Sem diferença'), mixed: l('Unclear', 'Sem resposta clara') }[verdict(t)]
+  const smoother = t.arm === 'frames' && t.turns >= 3 && t.fps * 2 > t.baseFps * 1.2
+  const mb = Math.round(t.cardMb - t.baseCardMb)
+  return `<tr><th scope="row">${esc(names[t.arm] ?? t.arm)}<small>${esc(l(`${t.turns} turns`, `${t.turns} voltas`))}</small></th><td>${num(t.baseFps, 1)}</td><td>${esc(num(t.fps, 1) + shown)}</td><td>${t.fps > t.baseFps ? '+' : ''}${gain}%</td><td>${mb > 0 ? '+' : ''}${num(mb)} MB</td><td>${esc(smoother ? l('Smoother on screen', 'Mais fluido na tela') : says)}</td></tr>`
+}
+
+function trialsTable(): string {
+  if (!session?.trials?.length) return ''
+  return `<table class="profile-table lab"><thead><tr>${[l('Automatic test', 'Teste automático'), l('Without', 'FPS sem'), l('With', 'FPS com'), l('Difference', 'Diferença'), l('Video memory', 'Memória de vídeo'), l('Result', 'Resultado')].map(text => `<th scope="col">${esc(text)}</th>`).join('')}</tr></thead><tbody>${session.trials.map(trialRow).join('')}</tbody></table>`
+}
+
 function labCard(): string {
+  const auto = state.config.launch.autolab
   const on = state.config.launch.textureTidying
   const tidied = (s: Session) => !s.settings.includes('texture_tidying=off')
   const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
@@ -350,10 +368,15 @@ function labCard(): string {
   const treed = (s: Session) => Object.entries(FULL_TREES).every(([key, value]) => s.settings.includes(`${key}=${value}`))
   const sharpened = (s: Session) => s.settings.includes('upscaler_mode=' + SHARP)
   const rows = past.slice(0, 6).map(s => `<tr><th scope="row">${esc(new Date(s.ended * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}<small>${
-    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
+    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${s.settings.includes('autolab=on') ? esc(l(' · Automatic test', ' · Teste automático')) : ''}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
-    <div class="pilot-row lab-first"><div><b>${esc(l('More cores', 'Mais núcleos'))}</b>
+    <div class="pilot-row lab-first"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
+    <p class="profile-note">${esc(l('Play one game of about 15 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. Turn it off when you have the result.',
+      'Jogue uma partida só, de uns 15 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Desligue quando tiver o resultado.'))}</p></div>
+    <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
+    ${trialsTable()}
+    <div class="pilot-row"><div><b>${esc(l('More cores', 'Mais núcleos'))}</b>
     <p class="profile-note">${esc(l('Uses 10 threads instead of 6 to translate the game for the card, so the efficiency cores help too. May raise the FPS in busy streets, or cause drops if the CPU is already full. Takes effect the next time you play.',
       'Usa 10 threads em vez de 6 para traduzir o jogo para a placa, e assim os núcleos econômicos também ajudam. Pode subir o FPS nas ruas cheias, ou causar quedas se o processador já estiver lotado. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${spread ? ' primary' : ''}" id="loq-spread" data-loq="spread" aria-pressed="${spread}">${esc(spread ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
@@ -511,6 +534,12 @@ export const dashboardPage: Page = {
     }
     el('loq-lab')!.onclick = event => {
       const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq
+      if (action === 'auto') {
+        state.config.launch.autolab = !state.config.launch.autolab
+        void saveConfig().catch(() => undefined) // saveConfig reports the error.
+        draw('loq-lab', labCard())
+        el('loq-auto')?.focus()
+      }
       if (action === 'spread') {
         state.config.launch.moreTranslators = !state.config.launch.moreTranslators
         void saveConfig().catch(() => undefined) // saveConfig reports the error.
