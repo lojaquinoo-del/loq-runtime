@@ -1,0 +1,20 @@
+{
+  "tag_name": "v2.5.0",
+  "draft": false,
+  "prerelease": false,
+  "name": "LOQ Runtime 2.5.0",
+  "body": "Motor novo:\n\nEsperas do jogo: duas instruções que processadores Intel não têm paravam o Windows a cada uso. Agora são trocadas uma vez só. O ganho esperado é pequeno. Ideia do projeto Port Gellhorn.\n\nTeste automático (no Laboratório): jogue uma partida de uns 20 minutos na cidade. O motor troca uma opção por vez e compara o FPS sozinho: mais núcleos, sem sombras distantes, árvores completas e geração de quadros. Vem desligado.\n\nA primeira abertura depois de atualizar demora mais.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.5.0",
+  "assets": [
+    {
+      "name": "LOQ-Runtime-win64.zip",
+      "size": 22363408,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.5.0/LOQ-Runtime-win64.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 88,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.5.0/SHA256SUMS.txt"
+    }
+  ]
+}
