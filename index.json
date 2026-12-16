@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v1.6.1",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 1.6.1",
+    "body": "Corrige o erro \"O Direct3D informou que a configuração do SDK é inválida\".\n\nO jogo precisa de um componente da Microsoft (Direct3D 12 Agility SDK) que não vem no pacote. Agora o LOQ Runtime baixa, confere e instala esse componente sozinho quando você clica em Jogar. Precisa de internet só nessa primeira vez.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v1.6.1",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 22168382,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.6.1/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.6.1/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v1.6.0",
     "draft": false,
     "prerelease": false,
