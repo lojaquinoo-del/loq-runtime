@@ -78,3 +78,5 @@
 .fit-hint > span { flex: 1 1 200px; overflow-wrap: anywhere; }
 .fit-hint .link-btn { font-weight: 650; }
 .fit-hint .icon-only svg { width: 14px; height: 14px; }
+
+.fit-profile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--fg); font-size: 13px; }

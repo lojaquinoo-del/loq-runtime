@@ -12,7 +12,7 @@ registerHooks({
     return next(specifier === './controls' ? specifier + '.ts' : specifier, context)
   },
 })
-const { isLightest } = await import('../src/loq/profile.ts')
+const { isLightest, tierFor } = await import('../src/loq/profile.ts')
 const { evaluateConfigFit, fitSignature, trimEdits, presetAdvice } = await import('../src/budget.ts')
 const cases = JSON.parse(readFileSync(new URL('budget-cases.json', import.meta.url)))
 const config = (launch = {}) => ({
@@ -99,7 +99,7 @@ function fixture(storage = new Map()) {
     settingsLoaded: true, values: { ...stacked }, pendingSettingWrites: {}, writes: [], evaluateConfigFit, trimEdits, fitSignature,
     tx: (key, ...params) => key.replace(/\{(\d+)\}/g, (_, index) => params[index]), icons: { close: 'X' },
     getLanguage: () => 'en', updateQuickGraphics() {}, saveConfig: async () => {},
-    isLightest, l: en => en, esc: String, settingValue: key => app.pendingSettingWrites[key] ?? app.values[key] ?? 'default',
+    isLightest, tierFor, l: en => en, esc: String, settingValue: key => app.pendingSettingWrites[key] ?? app.values[key] ?? 'default',
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     flushSettingWrites() { app.writes.push(app.pendingSettingWrites); app.pendingSettingWrites = {} },
   }
@@ -224,4 +224,16 @@ test('VRAM labels and all structured reasons are translated across the 13 catalo
       assert.deepEqual(catalog[key].match(/\{\d+\}/g)?.sort(), key.match(/\{\d+\}/g)?.sort())
     }
   }
+})
+
+test('the red warning leads to the profile only while there is one to apply', () => {
+  const app = fixture()
+  app.hardware = { ...ampere, gpu: 'NVIDIA GeForce RTX 4050 Laptop GPU', vramBytes: 6 * 2 ** 30 }
+  app.state = app
+  const bar = () => app.renderFitBar(app.currentFit())
+  assert.match(bar(), /data-tab="Dashboard"/)
+  app.config.launch.console = 'series-s'
+  app.values = { texture_detail: '2 levels down' }
+  assert.doesNotMatch(bar(), /data-tab="Dashboard"/)
+  assert.match(bar(), /fit-meter tight/)
 })

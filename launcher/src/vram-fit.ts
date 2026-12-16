@@ -2,7 +2,7 @@ import { evaluateConfigFit, fitSignature, trimEdits, type ConfigFit } from './bu
 import { icons } from './controls'
 import { applyPreset } from './graphics-presets'
 import { getLanguage } from './i18n'
-import { isLightest } from './loq/profile'
+import { isLightest, tierFor } from './loq/profile'
 import { l } from './loq/text'
 import { settingValue, tx } from './render'
 import { esc } from './ui'
@@ -72,6 +72,10 @@ export function renderFitBar(fit: ConfigFit): string {
     ${lightest ? `<div class="fit-reason">${esc(l(
       'Video memory is already set to the lightest level. This estimate does not subtract the reduced textures. Press F9 in the game to see the real use.',
       'A memória de vídeo já está no nível mais leve. Esta estimativa não desconta as texturas reduzidas. Aperte F9 no jogo para ver o uso real.'))}</div>` : fit.reasons.map(reason => `<div class="fit-reason">${reasonText(reason)}</div>`).join('')}
+    ${fit.verdict === 'over' && !lightest && tierFor(state.hardware) ? `<div class="fit-profile">
+      <span>${esc(l('The automatic profile for your card is not applied yet.', 'O perfil automático da sua placa ainda não foi aplicado.'))}</span>
+      <button type="button" class="btn sm primary" data-tab="Dashboard">${esc(l('See profile', 'Ver perfil'))}</button>
+    </div>` : ''}
   </div>`
 }
 
