@@ -11,6 +11,7 @@ mod profile;
 pub(crate) use launch::*;
 pub(crate) use profile::*;
 mod hardware;
+pub(crate) mod power;
 pub(crate) mod sensors;
 pub(crate) use hardware::detect;
 pub(crate) use paths::*;

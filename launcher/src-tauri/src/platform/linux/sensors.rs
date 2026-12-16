@@ -19,3 +19,7 @@ pub fn sample() -> Sample {
 pub fn top_programs() -> anyhow::Result<Vec<crate::sensors::Program>> {
     Ok(Vec::new())
 }
+
+pub fn program_load() -> anyhow::Result<Vec<crate::sensors::Program>> {
+    Ok(Vec::new())
+}

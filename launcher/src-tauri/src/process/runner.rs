@@ -22,6 +22,20 @@ pub(super) fn warn_foreign_shaders(config: &Config, root: &Path, output: &mut Ou
     ));
 }
 
+/// The saved settings that decide how heavy the game is, for the report.
+fn used_settings(config: &Config) -> Vec<String> {
+    let launch = &config.launch;
+    let mut list = vec![
+        format!("console={}", launch.console),
+        format!("resolution={}", launch.resolution),
+        format!("stream_budget={}", launch.stream_budget.map_or("auto".into(), |mb| mb.to_string())),
+    ];
+    if let Ok(values) = settings::load(&config.paths.data_dir) {
+        list.extend(values.iter().filter(|(_, value)| *value != "default").map(|(key, value)| format!("{key}={value}")));
+    }
+    list
+}
+
 pub(super) struct RunReport {
     pub(super) exit: ExitStatus,
     pub(super) pid: u32,
@@ -140,9 +154,12 @@ impl Runner {
             app,
             log,
             history: self.history.clone(),
+            recorder: None,
             status: Status::starting(kind),
         };
         let runner = self.clone();
+        let base = base.to_owned();
+        let used = used_settings(&config);
         output.message(format!("Starting {}", kind.label()));
         thread::spawn(move || {
             output.note(format!(
@@ -150,9 +167,31 @@ impl Runner {
                 kind.label(),
                 config.paths.larp_exe.display()
             ));
-            let result = runner
-                .ensure_direct3d(kind, &root, &mut output)
-                .and_then(|_| runner.run(&ctx, first, &config, &root, nvidia, &mut output));
+            let mut result = runner.ensure_direct3d(kind, &root, &mut output).map(|_| None);
+            if result.is_ok() {
+                #[cfg(windows)]
+                let boost = if kind == Kind::Play {
+                    crate::platform::power::boost(&base).unwrap_or_else(|error| {
+                        output.note(format!("{error:#}"));
+                        None
+                    })
+                } else {
+                    None
+                };
+                #[cfg(not(windows))]
+                let boost: Option<()> = None;
+                if boost.is_some() {
+                    output.note("Windows power mode: Best performance until the game closes.");
+                }
+                output.recorder = (kind == Kind::Play).then(crate::session::Recorder::start);
+                result = runner.run(&ctx, first, &config, &root, nvidia, &mut output).map(Some);
+                if let Some(recorder) = output.recorder.take()
+                    && let Err(error) = recorder.finish(&base, boost.is_some(), used)
+                {
+                    output.note(format!("Saving the session report: {error:#}"));
+                }
+            }
+            let result = result.map(|report| report.expect("a run always reports"));
             if kind == Kind::Play
                 && config.launch.auto_minimize
                 && let Some(window) = output.app.get_webview_window("main")
@@ -463,6 +502,9 @@ impl Runner {
                         update = Some(line.text.clone());
                     }
                 }
+            }
+            if let Some(recorder) = &output.recorder {
+                lines.iter().for_each(|line| recorder.line(&line.text));
             }
             if !lines.is_empty() {
                 output.lines(&lines);

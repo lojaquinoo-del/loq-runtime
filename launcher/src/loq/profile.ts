@@ -4,7 +4,7 @@ type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget'
 export interface Edit { launch: Partial<Pick<LaunchOptions, LaunchKey>>; settings: Values }
 export interface Change { key: string; kind: 'launch' | 'setting'; from: string | number | null; to: string | number | null }
 
-export type Level = 'balanced' | 'lightest' | 'smooth'
+export type Level = 'balanced' | 'lightest' | 'smooth' | 'city'
 export type Tier = 'low' | 'mid'
 
 // VODKA marks these as untested. Values come from a configuration published by
@@ -22,8 +22,19 @@ const ENGINE_LOW: Values = {
   shadow_long_shadows: 'off',
   shadow_particle_shadows: 'off',
 }
+// Dense streets. The card was waiting, not busy (68% at 25 FPS), so this cuts
+// what the CPU prepares and leaves the textures and the picture size alone.
+const CITY_LOW: Values = {
+  mirror_quality: 'low',
+  particle_quality: 'low',
+  hair_simulation_quality: 'low',
+  shadow_grass_shadows: 'low',
+  decal_quality: 'low',
+  bvh_quality: 'low',
+  rt_lod_light_shadows: 'off',
+}
 // Coming back from the lightest level must also undo its engine settings.
-const ENGINE_DEFAULT = Object.fromEntries(Object.keys(ENGINE_LOW).map(key => [key, 'default']))
+const ENGINE_DEFAULT = Object.fromEntries(Object.keys({ ...ENGINE_LOW, ...CITY_LOW }).map(key => [key, 'default']))
 
 // streamBudget is the engine's target for streamed textures and geometry, in MB.
 // Left alone it takes a third of the card's budget: about 1740 MB on 6 GB.
@@ -85,8 +96,9 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
     delete settings.reflex
   }
   const light = level !== 'balanced'
+  Object.assign(settings, ENGINE_DEFAULT)
   if (light) Object.assign(settings, ENGINE_LOW, { draw_scale: '50%', crowd_density: '40%', traffic_density: '40%' })
-  else Object.assign(settings, ENGINE_DEFAULT)
+  if (level === 'city') Object.assign(settings, CITY_LOW, { draw_scale: '40%', crowd_density: '25%', traffic_density: '25%' })
   if (light) settings.upscaler_mode = 'quality'
   if (level === 'smooth') Object.assign(settings, smoothSettings(hw!))
   return { launch: { ...LOQ_PROFILE.launch, ...(light ? { resolution: '1280x720' } : {}),
@@ -94,7 +106,7 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
 }
 
 // Every key that a profile may have replaced, in any level or tier.
-const KNOWN: Edit = { launch: LOQ_PROFILE.launch, settings: { ...LOQ_PROFILE.settings, ...ENGINE_LOW, frame_generator: 'dlss' } }
+const KNOWN: Edit = { launch: LOQ_PROFILE.launch, settings: { ...LOQ_PROFILE.settings, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss' } }
 
 /**
  * VODKA's estimate starts at 5.4 GB for Series S and ignores texture detail, so

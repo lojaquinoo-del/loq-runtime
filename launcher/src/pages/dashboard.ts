@@ -9,6 +9,7 @@ import {
   type Machine, type Metric, type Reading, type Sample, type Status,
 } from '../loq/sensors'
 import { storedLevel, storeLevel } from '../loq/level'
+import { causes, reportText, type Cause, type Session } from '../loq/session'
 import { friendlyName, kindOf, type Program } from '../loq/programs'
 import { l } from '../loq/text'
 import { compactGpuName, el, formatChoiceLabel, selectedRuntimes, settingValue } from '../render'
@@ -211,13 +212,16 @@ function profileCard(): string {
   const option = (id: Level, label: string) =>
     `<button type="button" class="seg-btn" role="radio" id="level-${id}" data-loq-level="${id}" aria-checked="${storedLevel() === id}">${esc(label)}</button>`
   const levels = `<div class="segmented profile-levels" role="radiogroup" aria-label="${esc(l('Profile level', 'Nível do perfil'))}">
-    ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
+    ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('city', l('City', 'Cidade'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
   const about = storedLevel() === 'balanced'
     ? l('Start here. Full HD output, 30 FPS limit and less load on the card and the CPU.',
       'Comece por este. Imagem em Full HD, limite de 30 FPS e menos carga na placa e no processador.')
     : storedLevel() === 'smooth'
     ? l('Aims for more FPS on screen. 720p output, up to 40 real FPS and one generated frame between each pair. Controls respond a little later and it uses about 0.45 GB more video memory. Use it only if Lightest already holds 30 FPS.',
       'Busca mais FPS na tela. Imagem em 720p, até 40 FPS reais e um quadro gerado entre cada dois. O controle responde um pouco mais devagar e usa cerca de 0,45 GB a mais de memória de vídeo. Use só se o Mais leve já segurar 30 FPS.')
+    : storedLevel() === 'city'
+    ? l('For drops in busy streets. Same picture and textures as Lightest, with fewer people and cars and shorter draw distance to free the CPU. Some of these settings are experimental: go back to Lightest if something looks wrong.',
+      'Para quedas nas ruas cheias. Mesma imagem e textura do Mais leve, com menos pessoas e carros e menor distância de visão, para aliviar o processador. Parte destes ajustes é experimental: volte para o Mais leve se algo ficar estranho.')
     : l('Use it if Light still drops. 720p output and low shadows, light and water. Some of these settings are experimental: go back to Light if the picture looks wrong.',
       'Use se o Leve ainda cair. Imagem em 720p e sombras, luz e água no mínimo. Parte destes ajustes é experimental: volte para o Leve se a imagem ficar estranha.')
   const changes = profileChanges(state.config, settingValue, profile)
@@ -278,6 +282,62 @@ function undoProfile(): void {
   drawProfile()
 }
 
+// ----------------------------------------------------------- last session
+
+let session: Session | null = null
+let sessionFor: boolean | undefined
+
+/** Read when the page opens and each time a game ends. */
+async function refreshSession(): Promise<void> {
+  const active = !!state.process?.active
+  if (sessionFor === active) return
+  sessionFor = active
+  try { session = await invoke<Session | null>('last_session') } catch { session = null }
+}
+
+function advice(cause: Cause, s: Session): string {
+  switch (cause) {
+    case 'vram': return l('Video memory filled up. Use Lightest or City, and close programs that use the card.', 'A memória de vídeo encheu. Use o Mais leve ou o Cidade e feche programas que usam a placa.')
+    case 'others': {
+      const names = s.others.slice(0, 3).map(program => friendlyName(program.name)).join(', ')
+      return l(`Other programs used the CPU during the game: ${names}.`, `Outros programas usaram o processador durante o jogo: ${names}.`)
+    }
+    case 'clock': return l('The CPU ran slowly. Turn on the laptop performance mode (Fn + Q on the LOQ).', 'O processador rodou devagar. Ligue o modo desempenho do notebook (no LOQ, Fn + Q).')
+    case 'ram': return l('The computer almost ran out of RAM. Close other programs before playing.', 'A memória RAM quase acabou. Feche outros programas antes de jogar.')
+    case 'gpu': return l('The graphics card was at its limit. A lighter level helps.', 'A placa de vídeo ficou no limite. Um nível mais leve ajuda.')
+    case 'cpu': return l('The busiest moments dropped a lot, mostly from CPU work. Try the City level.', 'Os momentos mais cheios caíram bastante, provavelmente por carga no processador. Tente o nível Cidade.')
+  }
+}
+
+function sessionCard(): string {
+  const head = (action = '') => `<div class="profile-head"><h2 id="session-title">${esc(l('Last game', 'Última partida'))}</h2>${action}</div>`
+  if (!session) return head() + `<p class="profile-note">${esc(l('Play for a few minutes. The report appears here when you close the game.', 'Jogue alguns minutos. O relatório aparece aqui quando você fechar o jogo.'))}</p>`
+  const s = session
+  const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
+  const cells: [string, string, string][] = [
+    [l('Average FPS', 'FPS médio'), value(s.fps), l(`${num(Math.max(1, Math.round(s.seconds / 60)))} min of play`, `${num(Math.max(1, Math.round(s.seconds / 60)))} min de jogo`)],
+    [l('Worst stretch', 'Pior trecho'), value(s.worstFps, ' FPS'), ''],
+    [l('Peak video memory', 'Pico da memória de vídeo'), s.vramPeakMb == null || s.vramBudgetMb == null ? '—' : `${num(s.vramPeakMb / 1024, 1)} / ${num(s.vramBudgetMb / 1024, 1)} GB`,
+      s.vramFull == null ? '' : l(`Full ${num(s.vramFull)}% of the time`, `Cheia em ${num(s.vramFull)}% do tempo`)],
+    [l('CPU', 'Processador'), value(s.cpuMhz == null ? null : s.cpuMhz / 1000, ' GHz', 2), s.engineCpu == null ? '' : l(`Game used ${num(s.engineCpu)}%`, `O jogo usou ${num(s.engineCpu)}%`)],
+  ]
+  const found = causes(s)
+  return `${head(`<button type="button" class="btn sm" data-loq="copy-session">${icons.copy}<span>${esc(l('Copy report', 'Copiar relatório'))}</span></button>`)}
+    <dl class="session-facts">${cells.map(([label, text, note]) => `<div><dt>${esc(label)}</dt><dd><bdi>${esc(text)}</bdi>${note ? `<small>${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>
+    ${found.length ? `<ul class="session-causes">${found.map(cause => `<li>${esc(advice(cause, s))}</li>`).join('')}</ul>`
+      : `<p class="profile-note">${esc(l('Nothing stood out in this game.', 'Nada fora do normal nesta partida.'))}</p>`}`
+}
+
+async function copySession(): Promise<void> {
+  if (!session) return
+  try {
+    await navigator.clipboard.writeText(reportText(session, state.boot?.appVersion ?? '', compactGpuName(state.hardware?.gpu)))
+    setNotice(l('Report copied.', 'Relatório copiado.'))
+  } catch {
+    setNotice(l('Could not copy the report.', 'Não foi possível copiar o relatório.'), true)
+  }
+}
+
 // --------------------------------------------------------------- programs
 
 let programs: Program[] | undefined
@@ -333,6 +393,7 @@ function drawLive(): void {
     draw('chart-' + metric, chart(metric))
     draw('rows-' + metric, renderRows(metric))
   }
+  draw('loq-session', sessionCard())
   draw('loq-programs', programsCard())
   const error = el('sensor-error')
   if (error) {
@@ -355,7 +416,7 @@ async function poll(): Promise<void> {
       const now = Date.now()
       const values = percentages(sample)
       for (const metric of metrics) history[metric].push(now, values[metric])
-      await refreshPrograms()
+      await Promise.all([refreshPrograms(), refreshSession()])
       if (visible()) drawLive()
       await new Promise(resolve => window.setTimeout(resolve, Math.max(100, INTERVAL - (performance.now() - started))))
     }
@@ -377,6 +438,7 @@ export const dashboardPage: Page = {
     <p class="sensor-error" id="sensor-error" role="alert"${failure ? '' : ' hidden'}>${esc(failure)}</p>
     <div class="meters">${metrics.map(tile).join('')}</div>
     <section class="profile" id="loq-profile" aria-labelledby="profile-title">${profileCard()}</section>
+    <section class="profile" id="loq-session" aria-labelledby="session-title">${sessionCard()}</section>
     <section class="profile" id="loq-programs" aria-labelledby="programs-title">${programsCard()}</section>
   </div>`,
   mounted() {
@@ -393,12 +455,15 @@ export const dashboardPage: Page = {
         draw(node.id, chart(metric))
       }
     }
+    el('loq-session')!.onclick = event => {
+      if ((event.target as Element).closest('[data-loq="copy-session"]')) void copySession()
+    }
     el('loq-profile')!.onclick = event => {
       const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq
       if (action === 'apply') void applyProfile()
       else if (action === 'undo') undoProfile()
       const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel
-      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth') {
+      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city') {
         storeLevel(picked)
         drawProfile()
         el('level-' + picked)?.focus()

@@ -1,0 +1,291 @@
+//! The last game in numbers: what the engine logs about frames and video
+//! memory, plus this computer's own readings. Nothing leaves the computer.
+use crate::sensors::Sample;
+use serde::{Deserialize, Serialize};
+use std::{collections::HashMap, fs, path::{Path, PathBuf}, sync::{Arc, Mutex, mpsc}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Share {
+    pub name: String,
+    pub cpu: f64,
+}
+
+/// Anything that was not measured stays absent.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Session {
+    pub ended: u64,
+    pub seconds: u64,
+    pub fps: Option<f64>,
+    /// The slowest stretch between two engine reports.
+    pub worst_fps: Option<f64>,
+    /// The worst 99th percentile of a frame's time, in ms.
+    pub slow_frame_ms: Option<f64>,
+    pub hitches: u64,
+    pub vram_peak_mb: Option<u64>,
+    pub vram_budget_mb: Option<u64>,
+    /// Percent of the engine's own checks with the memory full.
+    pub vram_full: Option<f64>,
+    pub gpu: Option<f64>,
+    pub gpu_watts: Option<f64>,
+    pub gpu_temperature: Option<f64>,
+    pub cpu: Option<f64>,
+    pub cpu_mhz: Option<f64>,
+    pub ram_free_min: Option<f64>,
+    pub engine_cpu: Option<f64>,
+    pub others: Vec<Share>,
+    pub boosted: bool,
+    /// The settings used, as `key=value`.
+    pub settings: Vec<String>,
+}
+
+#[derive(Default)]
+struct Mean(f64, u32);
+impl Mean {
+    fn add(&mut self, value: Option<f64>) {
+        if let Some(value) = value {
+            self.0 += value;
+            self.1 += 1;
+        }
+    }
+    fn get(&self) -> Option<f64> {
+        (self.1 > 0).then(|| (self.0 / f64::from(self.1) * 10.0).round() / 10.0)
+    }
+}
+
+/// The number right after `label`.
+fn after(text: &str, label: &str) -> Option<f64> {
+    let mut from = 0;
+    while let Some(at) = text[from..].find(label) {
+        let start = from + at;
+        let rest = text[start + label.len()..].trim_start();
+        // `card_mb=` must not match inside `other_card_mb=`.
+        if !text[..start].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+            let end = rest.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(rest.len());
+            return rest[..end].trim_end_matches('.').parse().ok();
+        }
+        from = start + label.len();
+    }
+    None
+}
+
+#[derive(Default)]
+struct Totals {
+    frames: f64,
+    time: f64,
+    worst: Option<f64>,
+    slow: Option<f64>,
+    hitches: u64,
+    vram: Option<(u64, u64)>,
+    checks: f64,
+    full: f64,
+    gpu: Mean,
+    watts: Mean,
+    temperature: Option<f64>,
+    cpu: Mean,
+    mhz: Mean,
+    ram_free: Option<f64>,
+    programs: HashMap<String, f64>,
+    rounds: u32,
+}
+
+fn least(old: Option<f64>, new: f64) -> Option<f64> {
+    Some(old.map_or(new, |old| old.min(new)))
+}
+fn most(old: Option<f64>, new: f64) -> Option<f64> {
+    Some(old.map_or(new, |old| old.max(new)))
+}
+
+impl Totals {
+    fn line(&mut self, text: &str) {
+        if text.contains("times between presents over") {
+            let (Some(frames), Some(us)) = (after(text, "presents over"), after(text, "total interval")) else { return };
+            if frames <= 0.0 || us <= 0.0 {
+                return;
+            }
+            self.frames += frames;
+            self.time += us / 1e6;
+            // A few frames are a loading screen, not a stretch of play.
+            if us >= 1e6 && frames >= 10.0 {
+                self.worst = least(self.worst, frames * 1e6 / us);
+                if let Some(ms) = after(text, "99th") {
+                    self.slow = most(self.slow, ms);
+                }
+            }
+        } else if text.contains("card memory summary") {
+            let whole = |label| after(text, label).map(|value| value as u64);
+            if let (Some(used), Some(budget)) = (whole("card_mb="), whole("budget_mb="))
+                && budget > 0
+                && self.vram.is_none_or(|(old, _)| used > old)
+            {
+                self.vram = Some((used, budget));
+            }
+            if let (Some(checks), Some(full)) = (after(text, "budget_samples="), after(text, "at_budget_samples=")) {
+                self.checks += checks;
+                self.full += full;
+            }
+        } else if text.contains("hitch: frame interval exceeded threshold") {
+            self.hitches += 1;
+        }
+    }
+
+    fn sample(&mut self, sample: &Sample) {
+        self.gpu.add(sample.gpu_usage.value);
+        self.watts.add(sample.gpu_watts.value);
+        self.cpu.add(sample.cpu_usage.value);
+        self.mhz.add(sample.cpu_mhz.value);
+        if let Some(value) = sample.gpu_temperature.value {
+            self.temperature = most(self.temperature, value);
+        }
+        if let (Some(total), Some(used)) = (sample.ram_total.value, sample.ram_used.value) {
+            self.ram_free = least(self.ram_free, total - used);
+        }
+    }
+
+    fn programs(&mut self, list: &[crate::sensors::Program]) {
+        if list.iter().all(|program| program.cpu.is_none()) {
+            return;
+        }
+        self.rounds += 1;
+        for program in list {
+            *self.programs.entry(program.name.to_lowercase()).or_default() += program.cpu.unwrap_or_default();
+        }
+    }
+
+    fn finish(&self) -> Session {
+        let round = |value: f64| (value * 10.0).round() / 10.0;
+        let share = |total: f64| round(total / f64::from(self.rounds.max(1)));
+        let mut others: Vec<_> = self.programs.iter()
+            .filter(|(name, _)| !matches!(name.as_str(), "vodka.exe" | "loq-runtime.exe"))
+            .map(|(name, total)| Share { name: name.clone(), cpu: share(*total) })
+            .filter(|program| program.cpu >= 1.0)
+            .collect();
+        others.sort_by(|a, b| b.cpu.total_cmp(&a.cpu).then_with(|| a.name.cmp(&b.name)));
+        others.truncate(4);
+        Session {
+            fps: (self.time > 0.0).then(|| round(self.frames / self.time)),
+            worst_fps: self.worst.map(round),
+            slow_frame_ms: self.slow,
+            hitches: self.hitches,
+            vram_peak_mb: self.vram.map(|v| v.0),
+            vram_budget_mb: self.vram.map(|v| v.1),
+            vram_full: (self.checks > 0.0).then(|| round(100.0 * self.full / self.checks)),
+            gpu: self.gpu.get(),
+            gpu_watts: self.watts.get(),
+            gpu_temperature: self.temperature,
+            cpu: self.cpu.get(),
+            cpu_mhz: self.mhz.get(),
+            ram_free_min: self.ram_free,
+            engine_cpu: self.programs.get("vodka.exe").map(|total| share(*total)),
+            others,
+            ..Session::default()
+        }
+    }
+}
+
+fn path(base: &Path) -> PathBuf {
+    base.join("last-session.json")
+}
+
+/// Measures from the start of the game until `finish`.
+pub struct Recorder {
+    totals: Arc<Mutex<Totals>>,
+    started: Instant,
+    // Dropping the sender ends the thread at once.
+    _stop: mpsc::Sender<()>,
+}
+
+impl Recorder {
+    pub fn start() -> Self {
+        let totals = Arc::new(Mutex::new(Totals::default()));
+        let (stop, stopped) = mpsc::channel();
+        let shared = totals.clone();
+        std::thread::spawn(move || {
+            let mut round = 0u32;
+            // Few, cheap readings: the report must not cost frames.
+            while stopped.recv_timeout(Duration::from_secs(5)) == Err(mpsc::RecvTimeoutError::Timeout) {
+                let sample = crate::platform::sensors::sample();
+                shared.lock().unwrap().sample(&sample);
+                if round.is_multiple_of(3)
+                    && let Ok(list) = crate::platform::sensors::program_load()
+                {
+                    shared.lock().unwrap().programs(&list);
+                }
+                round += 1;
+            }
+        });
+        Self { totals, started: Instant::now(), _stop: stop }
+    }
+
+    pub fn line(&self, text: &str) {
+        self.totals.lock().unwrap().line(text);
+    }
+
+    /// A game that closed before any frame report leaves the older one alone.
+    pub fn finish(self, base: &Path, boosted: bool, settings: Vec<String>) -> anyhow::Result<bool> {
+        let mut session = self.totals.lock().unwrap().finish();
+        if session.fps.is_none() {
+            return Ok(false);
+        }
+        session.seconds = self.started.elapsed().as_secs();
+        session.ended = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+        session.boosted = boosted;
+        session.settings = settings;
+        fs::write(path(base), serde_json::to_vec(&session)?)?;
+        Ok(true)
+    }
+}
+
+#[tauri::command]
+pub fn last_session(state: tauri::State<'_, crate::Launcher>) -> Option<Session> {
+    serde_json::from_slice(&fs::read(path(&state.base)).ok()?).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FRAMES: &str = "INFO times between presents over 300 frames: shortest 20.1 ms, median 33.3, 95th percentile 60.2, 99th 88.4, longest 120.0; change from one to the next: median 1.0 ms, 95th percentile 9.0, largest 50.0; total interval 10000000 us";
+
+    #[test]
+    fn engine_lines_become_totals() {
+        let mut totals = Totals::default();
+        totals.line(FRAMES);
+        totals.line("times between presents over 120 frames: shortest 1.0 ms, median 80.0, 95th percentile 90.0, 99th 140.5, longest 200.0; change from one to the next: median 1.0 ms; total interval 10000000 us");
+        totals.line("times between presents over 2 frames: 99th 9000.0; total interval 9000000 us");
+        totals.line("INFO card memory summary pools=Copies 947, Geometry 892 free_in_layer_heaps_mb=333 card_mb=5427 budget_mb=5120 target_mb=5017 budget_samples=200 over_target_samples=150 at_budget_samples=50");
+        totals.line("card memory summary card_mb=4000 budget_mb=5120 budget_samples=200 at_budget_samples=0");
+        totals.line("WARN hitch: frame interval exceeded threshold dt_ms=90");
+        totals.line("unrelated 60 fps");
+        let session = totals.finish();
+        assert_eq!((session.fps, session.worst_fps, session.slow_frame_ms), (Some(14.6), Some(12.0), Some(140.5)));
+        assert_eq!((session.vram_peak_mb, session.vram_budget_mb, session.vram_full), (Some(5427), Some(5120), Some(12.5)));
+        assert_eq!(session.hitches, 1);
+        assert_eq!(session.gpu, None);
+    }
+
+    #[test]
+    fn other_programs_are_averaged_and_the_game_is_kept_apart() {
+        let program = |name: &str, cpu| crate::sensors::Program { name: name.into(), count: 1, memory: 1, cpu };
+        let mut totals = Totals::default();
+        totals.programs(&[program("chrome.exe", None)]);
+        totals.programs(&[program("vodka.exe", Some(50.0)), program("chrome.exe", Some(20.0)), program("idle.exe", Some(0.1))]);
+        totals.programs(&[program("vodka.exe", Some(60.0)), program("Chrome.exe", Some(10.0))]);
+        let session = totals.finish();
+        assert_eq!(session.engine_cpu, Some(55.0));
+        assert_eq!(session.others, [Share { name: "chrome.exe".into(), cpu: 15.0 }]);
+    }
+
+    #[test]
+    fn a_report_survives_the_disk_and_an_empty_game_writes_none() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(!Recorder::start().finish(temp.path(), false, vec![]).unwrap());
+        assert!(!path(temp.path()).exists());
+        let recorder = Recorder::start();
+        recorder.line(FRAMES);
+        assert!(recorder.finish(temp.path(), true, vec!["a=b".into()]).unwrap());
+        let read: Session = serde_json::from_slice(&fs::read(path(temp.path())).unwrap()).unwrap();
+        assert_eq!((read.fps, read.boosted, read.settings), (Some(30.0), true, vec!["a=b".to_string()]));
+    }
+}

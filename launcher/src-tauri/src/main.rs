@@ -17,6 +17,7 @@ mod quick_play;
 mod runtimes;
 mod save_import;
 mod sensors;
+mod session;
 mod settings;
 mod shortcut;
 mod updater;
@@ -656,8 +657,12 @@ fn startup_failure(app: &AppHandle, error: anyhow::Error) {
 
 fn setup_launcher(app: &AppHandle) -> Result<()> {
     let base = platform::base_dir(&shortcut::launcher_path(app)?, || Ok(app.path().app_config_dir()?))?;
-    app.manage(Launcher::new(base));
+    app.manage(Launcher::new(base.clone()));
     instance::enter(app)?;
+    #[cfg(windows)]
+    platform::power::restore(&base);
+    #[cfg(not(windows))]
+    let _ = base;
     if platform::UPDATES { updater::cleanup_old_launcher(); }
     let play = std::env::args_os().nth(1).is_some_and(|arg| arg == quick_play::ARG);
     quick_play::start(app, play)
@@ -707,6 +712,7 @@ fn main() {
             sensors::machine_info,
             sensors::hardware_sample,
             sensors::top_programs,
+            session::last_session,
             check_path,
             first_run::inspect_game_dir,
             save_config,

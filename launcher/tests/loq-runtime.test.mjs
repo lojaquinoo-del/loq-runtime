@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor } from '../src/loq/profile.ts'
+import { causes, reportText } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
 
@@ -76,6 +77,28 @@ test('Smooth lifts the limit, generates frames and can be left again', () => {
   assert.equal(profileFor(loq, 'balanced').settings.frame_rate, '30')
   const source = readFileSync(new URL('../../crates/larp-game/src/settings.rs', import.meta.url), 'utf8')
   assert.match(source, /key: "frame_rate"[\s\S]{0,700}c\("40", 40\.0\)/)
+})
+
+test('City keeps the picture of Lightest and the other levels undo it', () => {
+  const loq = card('NVIDIA GeForce RTX 4050 Laptop GPU', 6)
+  const city = profileFor(loq, 'city'), lightest = profileFor(loq, 'lightest')
+  assert.deepEqual(city.launch, lightest.launch)
+  for (const key of ['texture_detail', 'upscaler', 'upscaler_mode', 'frame_rate', 'frame_generation']) assert.equal(city.settings[key], lightest.settings[key])
+  assert.deepEqual([city.settings.draw_scale, city.settings.crowd_density, city.settings.bvh_quality], ['40%', '25%', 'low'])
+  for (const level of ['balanced', 'lightest', 'smooth']) assert.equal(profileFor(loq, level).settings.bvh_quality, 'default')
+  assert.equal(lightest.settings.tree_quality, 'low')
+  const source = readFileSync(new URL('../../crates/larp-game/src/settings.rs', import.meta.url), 'utf8')
+  for (const key of Object.keys(city.settings)) assert.ok(source.includes(`key: "${key}"`) || source.includes(`untested("${key}"`), key)
+})
+
+test('the session report only blames what was measured', () => {
+  const empty = { ended: 1, seconds: 600, fps: 30, worstFps: 30, slowFrameMs: 34, hitches: 0, vramPeakMb: null, vramBudgetMb: null, vramFull: null,
+    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, others: [], boosted: false, settings: [] }
+  assert.deepEqual(causes(empty), [])
+  assert.deepEqual(causes({ ...empty, vramPeakMb: 5427, vramBudgetMb: 5120, cpu: 88, cpuMhz: 1800, others: [{ name: 'chrome.exe', cpu: 30 }] }), ['vram', 'others', 'clock'])
+  assert.deepEqual(causes({ ...empty, worstFps: 11, gpu: 60 }), ['cpu'])
+  assert.deepEqual(causes({ ...empty, worstFps: 20, gpu: 97 }), ['gpu'])
+  assert.match(reportText(empty, '1.8.0', 'RTX 4050'), /fps: media 30 · pior trecho 30/)
 })
 
 test('only known programs get advice about closing them', () => {

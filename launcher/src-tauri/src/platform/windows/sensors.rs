@@ -414,17 +414,30 @@ fn records(buffer: &[u64]) -> Vec<RawProcess> {
     list
 }
 
-static PREVIOUS: Mutex<Option<(std::time::Instant, Times)>> = Mutex::new(None);
+type Previous = Mutex<Option<(std::time::Instant, Times)>>;
 
+/// The eight largest in memory, for the Dashboard.
 pub fn top_programs() -> Result<Vec<Program>> {
-    let mut previous = PREVIOUS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    static PREVIOUS: Previous = Mutex::new(None);
+    let mut result = compared(&PREVIOUS)?;
+    result.truncate(8);
+    Ok(result)
+}
+
+/// Every program, for the session report. Each reader keeps its own interval.
+pub fn program_load() -> Result<Vec<Program>> {
+    static PREVIOUS: Previous = Mutex::new(None);
+    compared(&PREVIOUS)
+}
+
+fn compared(previous: &Previous) -> Result<Vec<Program>> {
+    let mut previous = previous.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let list = records(&snapshot()?);
     let now = std::time::Instant::now();
     let processors = std::thread::available_parallelism().map_or(1, usize::from) as f64;
     let before = previous.as_ref()
         .map(|(then, times)| (times, (now - *then).as_secs_f64() * 1e7 * processors));
-    let mut result = crate::sensors::programs(&list, before);
-    result.truncate(8);
+    let result = crate::sensors::programs(&list, before);
     *previous = Some((now, list.iter().map(|p| ((p.pid, p.created), p.time)).collect()));
     Ok(result)
 }

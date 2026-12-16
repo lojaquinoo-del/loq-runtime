@@ -38,6 +38,7 @@ pub(crate) struct Output {
     pub(super) installation: crate::instance::Installation,
     pub(super) app: AppHandle,
     pub(super) log: File,
+    pub(super) recorder: Option<crate::session::Recorder>,
     pub(super) status: Status,
     pub(super) history: Arc<Mutex<crate::diagnostics::History>>,
 }

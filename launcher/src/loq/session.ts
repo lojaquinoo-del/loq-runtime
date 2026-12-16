@@ -1,0 +1,38 @@
+export interface Session {
+  ended: number; seconds: number; fps: number | null; worstFps: number | null; slowFrameMs: number | null; hitches: number
+  vramPeakMb: number | null; vramBudgetMb: number | null; vramFull: number | null
+  gpu: number | null; gpuWatts: number | null; gpuTemperature: number | null
+  cpu: number | null; cpuMhz: number | null; ramFreeMin: number | null; engineCpu: number | null
+  others: { name: string; cpu: number }[]; boosted: boolean; settings: string[]
+}
+
+/** What held the game back, worst first. Only from what was measured. */
+export type Cause = 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
+export function causes(s: Session): Cause[] {
+  const found: Cause[] = []
+  if ((s.vramPeakMb ?? 0) > (s.vramBudgetMb ?? Infinity) || (s.vramFull ?? 0) >= 10) found.push('vram')
+  if (s.others.reduce((sum, program) => sum + program.cpu, 0) >= 12) found.push('others')
+  // Windows reports the average of all cores. Under load this CPU class runs well above 2.2 GHz.
+  if ((s.cpu ?? 0) >= 50 && s.cpuMhz != null && s.cpuMhz < 2200) found.push('clock')
+  if (s.ramFreeMin != null && s.ramFreeMin < 1.2 * 2 ** 30) found.push('ram')
+  if (!found.length && (s.gpu ?? 0) >= 92) found.push('gpu')
+  else if (!found.length && (s.worstFps ?? 99) < 28) found.push('cpu')
+  return found
+}
+
+/** Plain text to paste in a chat. It holds no path, user name or serial. */
+export function reportText(s: Session, version: string, gpu: string): string {
+  const show = (value: number | null, unit = '') => value == null ? '-' : value + unit
+  return [
+    `LOQ Runtime ${version} · ${gpu}`,
+    `tempo: ${Math.round(s.seconds / 60)} min`,
+    `fps: media ${show(s.fps)} · pior trecho ${show(s.worstFps)} · quadro lento (p99) ${show(s.slowFrameMs, ' ms')} · travadas ${s.hitches}`,
+    `vram: pico ${show(s.vramPeakMb)} de ${show(s.vramBudgetMb)} MB · cheia em ${show(s.vramFull, '%')}`,
+    `gpu: ${show(s.gpu, '%')} · ${show(s.gpuWatts, ' W')} · max ${show(s.gpuTemperature, ' C')}`,
+    `cpu: ${show(s.cpu, '%')} · jogo ${show(s.engineCpu, '%')} · ${show(s.cpuMhz, ' MHz')}`,
+    `ram livre minima: ${s.ramFreeMin == null ? '-' : (s.ramFreeMin / 2 ** 30).toFixed(1) + ' GB'}`,
+    `outros programas: ${s.others.map(program => `${program.name} ${program.cpu}%`).join(', ') || '-'}`,
+    `modo desempenho pelo app: ${s.boosted ? 'sim' : 'nao'}`,
+    `ajustes: ${s.settings.join(' ')}`,
+  ].join('\n')
+}

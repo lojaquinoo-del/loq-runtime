@@ -51,6 +51,12 @@
 .profile-table thead th { color: var(--fg-muted); font-size: 12px; }
 .profile-table td { width: 27%; color: var(--fg-muted); }
 .profile-table td:last-child { color: var(--fg); font-weight: 650; }
+.session-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 20px; margin: 10px 0 0; }
+.session-facts dt { color: var(--fg-muted); font-size: 13px; }
+.session-facts dd { margin: 2px 0 0; color: var(--fg); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.session-facts small { display: block; color: var(--fg-muted); font-size: 12px; font-weight: 500; }
+.session-causes { margin: 14px 0 0; padding-inline-start: 18px; color: var(--fg); font-size: 14px; line-height: 1.5; }
+@media (max-width: 860px) { .session-facts { grid-template-columns: repeat(2, 1fr); } }
 .programs-free { color: var(--fg-muted); font-size: 13px; }
 .programs :is(th, td):first-child small { display: block; margin-top: 1px; color: var(--fg-muted); font-size: 12px; font-weight: 500; }
 .programs td { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
