@@ -4,7 +4,7 @@ import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
-import { FINER, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
+import { FINER, FULL_TREES, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
 import {
   History, WINDOW_SECONDS, percentages, runs,
   type Machine, type Metric, type Reading, type Sample, type Status,
@@ -345,12 +345,23 @@ function labCard(): string {
   const limit = (s: Session) => ({ cap: l('FPS limit', 'Limite de FPS'), gpu: l('Card', 'Placa'), cpu: l('CPU', 'Processador') })[limitedBy(s)!] ?? '—'
   const sharp = settingValue('upscaler_mode') === SHARP
   const finer = settingValue('texture_detail') === FINER
+  const spread = state.config.launch.moreTranslators
+  const trees = Object.entries(FULL_TREES).every(([key, value]) => settingValue(key) === value)
+  const treed = (s: Session) => Object.entries(FULL_TREES).every(([key, value]) => s.settings.includes(`${key}=${value}`))
   const sharpened = (s: Session) => s.settings.includes('upscaler_mode=' + SHARP)
   const rows = past.slice(0, 6).map(s => `<tr><th scope="row">${esc(new Date(s.ended * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}<small>${
-    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
+    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
-    <div class="pilot-row lab-first"><div><b>${esc(l('Better textures', 'Texturas melhores'))}</b>
+    <div class="pilot-row lab-first"><div><b>${esc(l('More cores', 'Mais núcleos'))}</b>
+    <p class="profile-note">${esc(l('Uses 10 threads instead of 6 to translate the game for the card, so the efficiency cores help too. May raise the FPS in busy streets, or cause drops if the CPU is already full. Takes effect the next time you play.',
+      'Usa 10 threads em vez de 6 para traduzir o jogo para a placa, e assim os núcleos econômicos também ajudam. Pode subir o FPS nas ruas cheias, ou causar quedas se o processador já estiver lotado. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${spread ? ' primary' : ''}" id="loq-spread" data-loq="spread" aria-pressed="${spread}">${esc(spread ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
+    <div class="pilot-row"><div><b>${esc(l('Full trees', 'Árvores completas'))}</b>
+    <p class="profile-note">${esc(l('Keeps the leaves and the detail of objects further away. Should clean the dotted trees. It gives the CPU and the card more to draw, so the FPS may drop. Takes effect the next time you play.',
+      'Mantém as folhas e o detalhe dos objetos até mais longe. Deve limpar as árvores com pontinhos. Dá mais trabalho ao processador e à placa, então o FPS pode cair. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${trees ? ' primary' : ''}" id="loq-trees" data-loq="trees" aria-pressed="${trees}">${esc(trees ? l('On', 'Ligadas') : l('Off', 'Desligadas'))}</button></div>
+    <div class="pilot-row"><div><b>${esc(l('Better textures', 'Texturas melhores'))}</b>
     <p class="profile-note">${esc(l('Streamed textures one level finer. It costs video memory, not much CPU. If the memory fills, the engine lowers distant textures by itself. Takes effect the next time you play.',
       'Texturas do cenário um nível acima. Custa memória de vídeo, e pouco do processador. Se a memória encher, o motor baixa sozinho as texturas distantes. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${finer ? ' primary' : ''}" id="loq-finer" data-loq="finer" aria-pressed="${finer}">${esc(finer ? l('On', 'Ligadas') : l('Off', 'Desligadas'))}</button></div>
@@ -500,6 +511,18 @@ export const dashboardPage: Page = {
     }
     el('loq-lab')!.onclick = event => {
       const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq
+      if (action === 'spread') {
+        state.config.launch.moreTranslators = !state.config.launch.moreTranslators
+        void saveConfig().catch(() => undefined) // saveConfig reports the error.
+        draw('loq-lab', labCard())
+        el('loq-spread')?.focus()
+      }
+      if (action === 'trees') {
+        const on = Object.entries(FULL_TREES).every(([key, value]) => settingValue(key) === value)
+        applyPreset({ launch: {}, settings: on ? Object.fromEntries(Object.keys(FULL_TREES).map(key => [key, 'default'])) : { ...FULL_TREES } }, l('Full trees', 'Árvores completas'))
+        draw('loq-lab', labCard())
+        el('loq-trees')?.focus()
+      }
       if (action === 'finer') {
         applyPreset({ launch: {}, settings: { texture_detail: settingValue('texture_detail') === FINER ? '2 levels down' : FINER } }, l('Better textures', 'Texturas melhores'))
         draw('loq-lab', labCard())

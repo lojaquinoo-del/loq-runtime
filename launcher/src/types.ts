@@ -64,6 +64,7 @@ export interface LaunchOptions {
   rainFix: boolean
   autopilot: boolean
   textureTidying: boolean
+  moreTranslators: boolean
   gpuCrashDiagnostics: boolean
   dsInput: 'auto' | 'native' | 'sdl'
   dsTriggers: boolean

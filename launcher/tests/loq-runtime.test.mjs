@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
+import { FULL_TREES, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
 import { causes, limitedBy, perMinute, reportText } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
@@ -151,6 +151,15 @@ test('the default theme is blue everywhere and the orange one cannot return', ()
   for (const source of sources) assert.doesNotMatch(source, /buildThemeForPreset\('ember'\)|id: 'ember'/)
   assert.match(sources[3], /buildThemeForPreset\('loq'\)/)
   assert.doesNotMatch(readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8'), /data-theme="ember"/)
+})
+
+test('full trees use values that the engine has', () => {
+  const source = readFileSync(new URL('../../crates/larp-game/src/settings.rs', import.meta.url), 'utf8')
+  for (const [key, value] of Object.entries(FULL_TREES)) {
+    const line = source.split('\n').find(text => text.includes(`untested("${key}"`))
+    assert.ok(line?.includes(`c("${value}",`), key)
+    assert.ok(!(key in profileFor(card('RTX 4050', 6), 'city').settings), key)
+  }
 })
 
 test('the sharper picture stays when a level is applied', () => {

@@ -114,6 +114,8 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
 export const SHARP = 'native'
 export const FINER = '1 level down'
 const COARSE = '2 levels down'
+/** Objects keep their detail further out and small ones stay. The draw distance then only moves the grass. */
+export const FULL_TREES: Values = { lod_scale: '0.75', small_cull_threshold: '0' }
 export function withPicture(profile: Edit | null, value: (key: string) => string): Edit | null {
   if (!profile) return null
   const kept: Values = {}

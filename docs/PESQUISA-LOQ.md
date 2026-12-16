@@ -66,6 +66,23 @@ base, então a comparação é feita por faixa de objetos desenhados:
   distância de visão em 20% ou 30%. Teste: mudar a distância no F10, no mesmo lugar.
 - O piloto ficou no nível mais leve quase a partida toda: já não tinha o que aliviar.
 
+## Partida de 16/12/2026, 06:18 (2.3.0, com cidade)
+
+31 min no mundo. FPS médio de 24,2, com 10% do tempo abaixo de 18,3. Pico de
+memória de vídeo de 5330 MB.
+
+- H2 corrigida: blocos de cópias em 512 MB, antes 912. O pico caiu 377 MB. As
+  cópias avulsas custaram 1790 ms em 31 min, quase nada.
+- O FPS em carga parecida não subiu (3500 a 6500 objetos: 21,6 e 22,5). Memória
+  não era o limite da média.
+- H4: em cena pesada (5592 objetos), 203 ms de tradução por quadro somando 6
+  threads. Só `in.bind` (preparar pipeline, tabelas e recursos de cada desenho)
+  soma cerca de 146 ms em 7900 chamadas. As threads ficam ocupadas em uns 77% do tempo.
+- H7 (em teste, 2.4.0): o motor cria threads por metade das 12 dos núcleos de
+  desempenho e deixa os 8 econômicos fora da conta. Teste: 10 threads.
+- H6 (em teste, 2.4.0): nas fotos o piloto estava em 20% de distância, o que também
+  eleva o corte de objetos pequenos. Teste: `lod_scale` 0,75 e corte em 0.
+
 ## Hipóteses
 
 ### H1. A arrumação de texturas custa FPS e causa travadas (em teste, 2.1.0)

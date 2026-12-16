@@ -111,6 +111,9 @@ pub struct LaunchOptions {
     /// The engine moves streamed textures together to give video memory back.
     /// Off only for a comparison made on purpose.
     pub texture_tidying: bool,
+    /// Ten threads to translate the game's lists. The engine counts half of the
+    /// performance threads only, so on a hybrid CPU the other cores stay out.
+    pub more_translators: bool,
     pub gpu_crash_diagnostics: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
@@ -154,6 +157,7 @@ impl Default for LaunchOptions {
             rain_fix: false,
             autopilot: true,
             texture_tidying: true,
+            more_translators: false,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,
