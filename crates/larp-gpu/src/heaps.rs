@@ -176,7 +176,7 @@ fn selected_heap_size(kind: Kind, automatic: impl FnOnce() -> u64, card: Option<
 fn heap_size_of(kind: Kind) -> u64 {
     static CARD: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
     let card = if kind == Kind::Card {
-        *CARD.get_or_init(|| {
+        (*CARD.get_or_init(|| {
             let raw = std::env::var("LARP_CARD_HEAP_MB").ok()?;
             let size = card_heap_override(&raw);
             if let Some(bytes) = size {
@@ -185,7 +185,7 @@ fn heap_size_of(kind: Kind) -> u64 {
                 tracing::warn!("LARP_CARD_HEAP_MB expects 32, 64 or 128, using automatic sizing");
             }
             size
-        })
+        }))
         .or_else(tiny_card_heap)
     } else {
         None
