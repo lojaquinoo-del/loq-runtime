@@ -2198,6 +2198,7 @@ macro_rules! plain {
     ($($op:ident $name:ident = $was:path, ($($a:ident: $t:ty),*);)*) => {
         #[allow(clippy::upper_case_acronyms, non_camel_case_types)]
         #[repr(u64)]
+        #[derive(Clone, Copy)]
         enum Plain { $($op),* , END }
         $(extern "system" fn $name(this: This $(, $a: $t)*) {
             let f = front(this);
@@ -2681,6 +2682,37 @@ fn at_slice<T>(w: &[u64], from: usize, count: usize) -> &[T] {
     unsafe { std::slice::from_raw_parts(w[from..].as_ptr().cast::<T>(), count) }
 }
 
+/// What a call is to the frame's x-ray.
+fn kind_of(op: u64) -> crate::xray::Op {
+    use crate::xray::Op;
+    const fn any(op: u64, of: &[Plain]) -> bool {
+        let mut i = 0;
+        while i < of.len() {
+            if op == of[i] as u64 {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+    match op {
+        BARRIER | BARRIER_GROUPS => Op::Barrier,
+        COPY_TEXTURE => Op::Copy,
+        RESET => Op::Reset,
+        CLOSE => Op::Close,
+        VIEWPORTS | SCISSORS | BLEND_FACTOR | HEAPS | COMPUTE_CONSTANTS | GRAPHICS_CONSTANTS | INDEX_BUFFER
+        | VERTEX_BUFFERS | TARGETS | TABLE | ROOT_VIEW => Op::State,
+        op if any(op, &[Plain::DRAW, Plain::DRAW_INDEXED, Plain::DISPATCH_MESH, Plain::DISPATCH_MESH_X, Plain::EXECUTE_INDIRECT]) => Op::Draw,
+        op if any(op, &[Plain::DISPATCH, Plain::DISPATCH_X]) => Op::Dispatch,
+        op if any(op, &[Plain::COPY_BUFFER, Plain::COPY_RESOURCE]) => Op::Copy,
+        op if any(op, &[
+            Plain::SET_PIPELINE, Plain::GRAPHICS_VIEW, Plain::COMPUTE_VIEW, Plain::GRAPHICS_CONSTANT, Plain::COMPUTE_CONSTANT,
+            Plain::TOPOLOGY, Plain::STENCIL_REF, Plain::DEPTH_BOUNDS, Plain::QUAD_MASK,
+        ]) => Op::State,
+        _ => Op::Other,
+    }
+}
+
 /// Makes the calls of a stream on `list`: how many, and whether the last
 /// one closed it. A recording let go of passes its calls over (all but
 /// its reset and close, and the upload blocks it took).
@@ -2694,7 +2726,9 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
         // SAFETY: `list` is always a non-thin back `List` owned exclusively by this translator.
         unsafe { super::recording(list) }
     };
+    let mut xray = crate::xray::ops();
     for (op, w) in commands(stream) {
+        xray.next(|| kind_of(op));
         calls += 1;
         if calls % 64 == 0 {
             skip = abandoned.load(Acquire);

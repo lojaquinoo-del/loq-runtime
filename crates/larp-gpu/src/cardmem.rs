@@ -557,6 +557,7 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         .join(", ");
     let free = mb(a.free[crate::hostmem::Place::Card as usize]);
     let [copies_live, copies_kept] = crate::ownedslab::held();
+    let [own_copies, own_copies_us] = crate::ownedslab::own();
     #[cfg(windows)]
     let [ram_mb, committed_mb, pc_ram_free_mb, pc_commit_free_mb] = host_memory_mb();
     #[cfg(not(windows))]
@@ -570,6 +571,8 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         free_in_layer_heaps_mb = free,
         copy_heaps_live_mb = mb(copies_live),
         copy_heaps_kept_mb = mb(copies_kept),
+        own_copies,
+        own_copies_ms = own_copies_us / 1000,
         streamed_free_mb = mb(a.streamed_free),
         card_mb = mb(f.used),
         budget_mb = mb(f.budget),

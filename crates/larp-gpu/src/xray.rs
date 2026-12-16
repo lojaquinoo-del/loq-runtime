@@ -30,7 +30,33 @@ static TRANSLATE_US: AtomicU64 = AtomicU64::new(0);
 static TRANSLATE_WAIT_US: AtomicU64 = AtomicU64::new(0);
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 
+/// What a translated call is, and parts of a draw (within `draw`, not beside it).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Op {
+    Draw,
+    Dispatch,
+    Barrier,
+    Copy,
+    Reset,
+    Close,
+    State,
+    Other,
+    /// Inside draws and dispatches.
+    InBind,
+    InPrepare,
+    InFlush,
+}
+const OPS: usize = 11;
+const OP_NAMES: [&str; OPS] =
+    ["t.draw", "t.dispatch", "t.barrier", "t.copy", "t.reset", "t.close", "t.state", "t.other", "in.bind", "in.prepare", "in.flush"];
+static OP_NS: [AtomicU64; OPS] = [const { AtomicU64::new(0) }; OPS];
+static OP_CALLS: [AtomicU64; OPS] = [const { AtomicU64::new(0) }; OPS];
+/// One stretch of calls in this many is timed call by call.
+const SAMPLED: u32 = 16;
+
 thread_local! {
+    static STRETCH: Cell<u32> = const { Cell::new(0) };
+    static TIMED: Cell<bool> = const { Cell::new(false) };
     /// The slot this thread is in, and since when it was last charged.
     static NOW: Cell<(usize, Option<Instant>)> = const { Cell::new((NONE, None)) };
 }
@@ -97,6 +123,71 @@ pub(crate) fn translating() -> Translating {
     Translating(on().then(Instant::now))
 }
 
+/// Times the calls of one stretch, each from its start to the next's.
+#[must_use]
+pub(crate) struct Ops {
+    now: Option<(Op, Instant)>,
+    timed: bool,
+}
+
+pub(crate) fn ops() -> Ops {
+    let timed = on()
+        && STRETCH.with(|n| {
+            n.set(n.get().wrapping_add(1));
+            n.get() % SAMPLED == 0
+        });
+    TIMED.set(timed);
+    Ops { now: None, timed }
+}
+
+impl Ops {
+    #[inline]
+    pub(crate) fn next(&mut self, op: impl FnOnce() -> Op) {
+        if self.timed {
+            let at = Instant::now();
+            self.charge(at);
+            self.now = Some((op(), at));
+        }
+    }
+
+    fn charge(&mut self, at: Instant) {
+        if let Some((op, since)) = self.now.take() {
+            charge(op, at.saturating_duration_since(since).as_nanos() as u64);
+        }
+    }
+}
+
+impl Drop for Ops {
+    fn drop(&mut self) {
+        if self.timed {
+            self.charge(Instant::now());
+            TIMED.set(false);
+        }
+    }
+}
+
+fn charge(op: Op, ns: u64) {
+    OP_NS[op as usize].fetch_add(ns * u64::from(SAMPLED), Relaxed);
+    OP_CALLS[op as usize].fetch_add(u64::from(SAMPLED), Relaxed);
+}
+
+/// A part of a timed call until it goes.
+#[must_use]
+pub(crate) struct Part(Option<(Op, Instant)>);
+
+#[inline]
+pub(crate) fn part(op: Op) -> Part {
+    Part(TIMED.get().then(|| (op, Instant::now())))
+}
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        if let Some((op, since)) = self.0 {
+            charge(op, since.elapsed().as_nanos() as u64);
+        }
+    }
+}
+
 pub(crate) fn translation_waited(us: u64) {
     if on() {
         TRANSLATE_WAIT_US.fetch_add(us * 1000, Relaxed);
@@ -108,14 +199,14 @@ pub(crate) fn frame() {
 }
 
 /// `name=ms(calls)` per frame, the most first, down to a hundredth of a ms.
-fn text(ns: &[u64; SLOTS], calls: &[u64; SLOTS], frames: u64) -> String {
-    let mut order: Vec<usize> = (0..SLOTS).collect();
+fn text<const N: usize>(names: &[&str; N], ns: &[u64; N], calls: &[u64; N], frames: u64) -> String {
+    let mut order: Vec<usize> = (0..N).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(ns[i]));
     order
         .into_iter()
         .map(|i| (i, ns[i] as f64 / 1e6 / frames as f64))
         .filter(|&(_, ms)| ms >= 0.01)
-        .map(|(i, ms)| format!("{}={ms:.2}({:.1})", NAMES[i], calls[i] as f64 / frames as f64))
+        .map(|(i, ms)| format!("{}={ms:.2}({:.1})", names[i], calls[i] as f64 / frames as f64))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -125,15 +216,17 @@ pub(crate) fn line() {
     let take = |c: &AtomicU64| c.swap(0, Relaxed);
     let (frames, work, wait) = (take(&FRAMES), take(&TRANSLATE_US), take(&TRANSLATE_WAIT_US));
     let (ns, calls) = (NS.each_ref().map(take), CALLS.each_ref().map(take));
+    let (op_ns, op_calls) = (OP_NS.each_ref().map(take), OP_CALLS.each_ref().map(take));
     if !on() || frames == 0 {
         return;
     }
     let per = |ns: u64| ns as f64 / 1e6 / frames as f64;
     tracing::info!(
-        "frame x-ray, ms(calls) per frame over {frames} frames: translate_threads={:.2} translate_wait={:.2} {}",
+        "frame x-ray, ms(calls) per frame over {frames} frames: translate_threads={:.2} translate_wait={:.2} {} {}",
         per(work),
         per(wait),
-        text(&ns, &calls, frames)
+        text(&NAMES, &ns, &calls, frames),
+        text(&OP_NAMES, &op_ns, &op_calls, frames)
     );
 }
 
@@ -167,7 +260,23 @@ mod tests {
         (ns[6], calls[6]) = (40_000_000, 60);
         (ns[28], calls[28]) = (90_000_000, 20);
         ns[3] = 1000;
-        assert_eq!(text(&ns, &calls, 10), "host_call=9.00(2.0) steps=4.00(6.0)");
+        assert_eq!(text(&NAMES, &ns, &calls, 10), "host_call=9.00(2.0) steps=4.00(6.0)");
+    }
+
+    #[test]
+    fn one_stretch_in_sixteen_stands_for_all_and_parts_only_count_in_it() {
+        assert_eq!(OP_NAMES[Op::InFlush as usize], "in.flush");
+        assert_eq!(OP_NAMES[Op::State as usize], "t.state");
+        let before = OP_CALLS.each_ref().map(|c| c.load(Relaxed));
+        for _ in 0..2 * SAMPLED {
+            let mut ops = ops();
+            ops.next(|| Op::Draw);
+            drop(part(Op::InBind));
+            ops.next(|| Op::Copy);
+        }
+        drop(part(Op::InBind));
+        let made = |op: Op| OP_CALLS[op as usize].load(Relaxed) - before[op as usize];
+        assert_eq!([Op::Draw, Op::Copy, Op::InBind, Op::Close].map(made), [32, 32, 32, 0]);
     }
 
     #[test]

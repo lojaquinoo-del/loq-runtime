@@ -25,6 +25,11 @@
 //! copy is committed on its own until copies are let go. So the heaps
 //! kept never pass twice the most bytes of copies alive at once, the slack
 //! and the heap being filled; a committed buffer each kept the bytes alive.
+//!
+//! On a card with a small budget that bound is memory the card does not have:
+//! a drive through the city on 6 GB held 425 MB of copies in 912 MB of heaps,
+//! with the card 555 MB past its budget. There the bound is a quarter past the
+//! copies alive and [`TIGHT_SLACK`] (`LARP_COPY_TIGHT=0` for the wide one).
 
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -42,6 +47,9 @@ const LARGEST: u64 = 1 << 20;
 const ALIGN: u64 = 1 << 16;
 /// What the heaps kept may hold past twice the copies alive.
 const SLACK: u64 = 64 << 20;
+/// What they may hold past a quarter more than the copies alive, on a card
+/// with a small budget.
+const TIGHT_SLACK: u64 = 32 << 20;
 
 /// The bytes of copies placed and alive, and of the heaps that hold them
 /// (with the one placed in now).
@@ -92,12 +100,14 @@ fn fit(next: u64, size: u64) -> Option<(u64, u64)> {
 
 /// Whether one more heap may be made for a copy of `size` bytes, with
 /// `live` bytes of copies alive and `kept` bytes of heaps kept.
-fn may_grow(live: u64, kept: u64, size: u64) -> bool {
-    kept.saturating_add(HEAP)
-        <= live
-            .saturating_add(size)
-            .saturating_mul(2)
-            .saturating_add(SLACK)
+fn may_grow(live: u64, kept: u64, size: u64, tight: bool) -> bool {
+    let live = live.saturating_add(size);
+    let most = if tight {
+        live.saturating_add(live / 4).saturating_add(TIGHT_SLACK)
+    } else {
+        live.saturating_mul(2).saturating_add(SLACK)
+    };
+    kept.saturating_add(HEAP) <= most
 }
 
 /// The heap placed in now, and its next free offset.
@@ -112,6 +122,8 @@ struct Now<H> {
 struct Slabs<H> {
     counts: &'static Counts,
     now: Option<Now<H>>,
+    /// The bound for a small card ([`may_grow`]).
+    tight: bool,
 }
 
 /// Adapted from VODKA #1644 (larpcity/larp #6276, VictoryX-dev/Revive #110).
@@ -152,7 +164,7 @@ impl<H: Clone> Slabs<H> {
         // Release the book before checking the budget. The last placed
         // copy, if any, still keeps its share of the accounting alive.
         out.gone = self.now.take().map(|n| n.heap);
-        if !may_grow(counts.live.load(Relaxed), counts.kept.load(Relaxed), bytes) {
+        if !may_grow(counts.live.load(Relaxed), counts.kept.load(Relaxed), bytes, self.tight) {
             return out;
         }
         let Some((at, end)) = fit(0, bytes) else { return out };
@@ -181,13 +193,26 @@ static SHARED_COUNTS: Counts = Counts {
     live: AtomicU64::new(0),
     kept: AtomicU64::new(0),
 };
-static SLABS: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs { counts: &COUNTS, now: None });
-static SHARED: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs { counts: &SHARED_COUNTS, now: None });
+static SLABS: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs { counts: &COUNTS, now: None, tight: false });
+static SHARED: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs { counts: &SHARED_COUNTS, now: None, tight: false });
 
 /// The bytes of copies alive in the card's shared heaps, and of the heaps
 /// they keep: the difference is memory that holds nothing.
 pub(crate) fn held() -> [u64; 2] {
     [COUNTS.live.load(Relaxed), COUNTS.kept.load(Relaxed)]
+}
+
+/// Copies that got a buffer of their own since the start, and the microseconds
+/// that making them took on the threads that asked.
+static OWN: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+
+pub(crate) fn own_made(took: std::time::Duration) {
+    OWN[0].fetch_add(1, Relaxed);
+    OWN[1].fetch_add(took.as_micros() as u64, Relaxed);
+}
+
+pub(crate) fn own() -> [u64; 2] {
+    [0, 1].map(|i| OWN[i].load(Relaxed))
 }
 
 /// Owned-copy slab placement defaults on (VGLALALA, vodka#1634).
@@ -198,6 +223,14 @@ fn enabled() -> bool {
 
 /// A fresh range for an owned copy, or None to commit on its own.
 pub(crate) fn place(size: u64) -> Option<(ID3D12Heap, u64, Placed)> {
+    // Asked before the slabs' lock: the budget has a lock of its own.
+    static TIGHT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static SET: std::sync::Once = std::sync::Once::new();
+    if crate::perf_flags::env_bool(&TIGHT, "LARP_COPY_TIGHT", "fewer empty ranges in copy heaps on small cards")
+        && crate::cardmem::tight_budget()
+    {
+        SET.call_once(|| SLABS.lock().unwrap_or_else(|e| e.into_inner()).tight = true);
+    }
     place_owned(&SLABS, size, enabled(), || make(false))
 }
 
@@ -306,7 +339,7 @@ mod tests {
 
         for grow in [true, false] {
             let c = counts();
-            let slabs = Arc::new(Mutex::new(Slabs { counts: c, now: None }));
+            let slabs = Arc::new(Mutex::new(Slabs { counts: c, now: None, tight: false }));
             let released = Arc::new(AtomicU64::new(0));
             let make = || Arc::new(Probe(Arc::downgrade(&slabs), released.clone()));
             drop(place_owned(&slabs, ALIGN, true, || Some(make())).unwrap());
@@ -323,7 +356,7 @@ mod tests {
     #[test]
     fn failed_growth_preserves_outstanding_placements_and_allows_retry() {
         let c = counts();
-        let slabs = Mutex::new(Slabs { counts: c, now: None });
+        let slabs = Mutex::new(Slabs { counts: c, now: None, tight: false });
         let old = place_owned(&slabs, ALIGN, true, || Some(1)).unwrap();
         slabs.lock().unwrap().now.as_mut().unwrap().next = HEAP;
         assert!(place_owned(&slabs, ALIGN, true, || None).is_none());
@@ -338,7 +371,7 @@ mod tests {
     #[test]
     fn disabled_copy_slabs_fall_back_without_allocating_or_consuming_a_range() {
         let c = counts();
-        let slabs = Mutex::new(Slabs { counts: c, now: None });
+        let slabs = Mutex::new(Slabs { counts: c, now: None, tight: false });
         assert!(place_owned(&slabs, ALIGN, false, || unreachable!()).is_none());
         assert!(place_owned(&slabs, ALIGN, true, || None).is_none());
         let a = place_owned(&slabs, ALIGN, true, || Some(1u32)).unwrap();
@@ -359,6 +392,18 @@ mod tests {
         assert!(!std::ptr::eq(&COUNTS, &SHARED_COUNTS));
         assert!(shadow_buffer(0, true).is_none());
         assert!(shadow_buffer(LARGEST + 1, false).is_none());
+    }
+
+    /// The figures of the drive in the module's comment.
+    #[test]
+    fn a_small_card_stops_at_a_quarter_past_the_copies_alive() {
+        let mb = |n: u64| n << 20;
+        assert!(may_grow(mb(425), mb(880), ALIGN, false));
+        assert!(!may_grow(mb(425), mb(880), ALIGN, true));
+        assert!(may_grow(mb(425), mb(540), ALIGN, true));
+        assert!(!may_grow(mb(425), mb(552), ALIGN, true));
+        // The first heaps are always made.
+        assert!(may_grow(0, 0, ALIGN, true) && may_grow(ALIGN, HEAP, ALIGN, true));
     }
 
     #[test]
@@ -388,6 +433,7 @@ mod tests {
         let mut slabs = Slabs::<u32> {
             counts: c,
             now: None,
+            tight: false,
         };
         let a = slabs.place(1, || Some(1)).unwrap();
         let b = slabs.place(ALIGN + 1, || unreachable!()).unwrap();
@@ -415,6 +461,7 @@ mod tests {
         let mut slabs = Slabs::<u32> {
             counts: c,
             now: None,
+            tight: false,
         };
         let mut alive: std::collections::BTreeMap<u32, Vec<Placed>> = Default::default();
         let mut forever = Vec::new();
