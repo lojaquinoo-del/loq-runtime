@@ -1,0 +1,20 @@
+{
+  "tag_name": "v1.5.0",
+  "draft": false,
+  "prerelease": false,
+  "name": "LOQ Runtime 1.5.0",
+  "body": "O azul voltou a ser a cor padrão e o tema laranja saiu. Quem ficou preso no laranja volta para o azul ao abrir.\n\nO nome LOQ Runtime agora aparece em todas as telas do aplicativo. Os créditos e a licença foram para Atualizações > Sobre e licença.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v1.5.0",
+  "assets": [
+    {
+      "name": "LOQ-Runtime-win64.zip",
+      "size": 22242520,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.5.0/LOQ-Runtime-win64.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 88,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.5.0/SHA256SUMS.txt"
+    }
+  ]
+}
