@@ -27,6 +27,9 @@ static CALLS: [AtomicU64; SLOTS] = [const { AtomicU64::new(0) }; SLOTS];
 /// Work of the threads that translate the title's lists, waiting for them,
 /// and frames, since the last line.
 static TRANSLATE_US: AtomicU64 = AtomicU64::new(0);
+/// Processor cycles of those threads: against the time they took, how much of
+/// it they ran and did not stand behind another thread.
+static TRANSLATE_CYCLES: AtomicU64 = AtomicU64::new(0);
 static TRANSLATE_WAIT_US: AtomicU64 = AtomicU64::new(0);
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 
@@ -45,10 +48,18 @@ pub(crate) enum Op {
     InBind,
     InPrepare,
     InFlush,
+    /// Inside `InBind`.
+    InTables,
+    InMemory,
+    InPromoted,
+    InRoots,
+    InHeaps,
+    InPso,
 }
-const OPS: usize = 11;
+const OPS: usize = 17;
 const OP_NAMES: [&str; OPS] =
-    ["t.draw", "t.dispatch", "t.barrier", "t.copy", "t.reset", "t.close", "t.state", "t.other", "in.bind", "in.prepare", "in.flush"];
+    ["t.draw", "t.dispatch", "t.barrier", "t.copy", "t.reset", "t.close", "t.state", "t.other", "in.bind", "in.prepare", "in.flush",
+     "bind.tables", "bind.memory", "bind.promoted", "bind.roots", "bind.heaps", "bind.pso"];
 static OP_NS: [AtomicU64; OPS] = [const { AtomicU64::new(0) }; OPS];
 static OP_CALLS: [AtomicU64; OPS] = [const { AtomicU64::new(0) }; OPS];
 /// One stretch of calls in this many is timed call by call.
@@ -109,18 +120,36 @@ pub(crate) fn to(slot: usize) {
 
 /// Counts a translating thread's work until it goes.
 #[must_use]
-pub(crate) struct Translating(Option<Instant>);
+pub(crate) struct Translating(Option<(Instant, u64)>);
+
+/// The cycles this thread has run, at the clock of `QueryThreadCycleTime`.
+fn cycles() -> u64 {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentThread() -> *mut core::ffi::c_void;
+            fn QueryThreadCycleTime(thread: *mut core::ffi::c_void, cycles: *mut u64) -> i32;
+        }
+        let mut n = 0;
+        // SAFETY: this thread's own handle and a place for the count.
+        if unsafe { QueryThreadCycleTime(GetCurrentThread(), &mut n) } != 0 { n } else { 0 }
+    }
+    #[cfg(not(windows))]
+    0
+}
 
 impl Drop for Translating {
     fn drop(&mut self) {
-        if let Some(at) = self.0 {
+        if let Some((at, ran)) = self.0 {
+            TRANSLATE_CYCLES.fetch_add(cycles().saturating_sub(ran), Relaxed);
             TRANSLATE_US.fetch_add(at.elapsed().as_nanos() as u64, Relaxed);
         }
     }
 }
 
 pub(crate) fn translating() -> Translating {
-    Translating(on().then(Instant::now))
+    Translating(on().then(|| (Instant::now(), cycles())))
 }
 
 /// Times the calls of one stretch, each from its start to the next's.
@@ -215,6 +244,7 @@ fn text<const N: usize>(names: &[&str; N], ns: &[u64; N], calls: &[u64; N], fram
 pub(crate) fn line() {
     let take = |c: &AtomicU64| c.swap(0, Relaxed);
     let (frames, work, wait) = (take(&FRAMES), take(&TRANSLATE_US), take(&TRANSLATE_WAIT_US));
+    let ran = take(&TRANSLATE_CYCLES);
     let (ns, calls) = (NS.each_ref().map(take), CALLS.each_ref().map(take));
     let (op_ns, op_calls) = (OP_NS.each_ref().map(take), OP_CALLS.each_ref().map(take));
     if !on() || frames == 0 {
@@ -222,9 +252,10 @@ pub(crate) fn line() {
     }
     let per = |ns: u64| ns as f64 / 1e6 / frames as f64;
     tracing::info!(
-        "frame x-ray, ms(calls) per frame over {frames} frames: translate_threads={:.2} translate_wait={:.2} {} {}",
+        "frame x-ray, ms(calls) per frame over {frames} frames: translate_threads={:.2} translate_wait={:.2} translate_ghz={:.2} {} {}",
         per(work),
         per(wait),
+        ran as f64 / work.max(1) as f64,
         text(&NAMES, &ns, &calls, frames),
         text(&OP_NAMES, &op_ns, &op_calls, frames)
     );
@@ -267,6 +298,8 @@ mod tests {
     fn one_stretch_in_sixteen_stands_for_all_and_parts_only_count_in_it() {
         assert_eq!(OP_NAMES[Op::InFlush as usize], "in.flush");
         assert_eq!(OP_NAMES[Op::State as usize], "t.state");
+        assert_eq!(OP_NAMES[Op::InPso as usize], "bind.pso");
+        assert_eq!(Op::InPso as usize + 1, OPS);
         let before = OP_CALLS.each_ref().map(|c| c.load(Relaxed));
         for _ in 0..2 * SAMPLED {
             let mut ops = ops();

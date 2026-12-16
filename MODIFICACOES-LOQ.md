@@ -38,3 +38,8 @@ O resto de `crates/`, `apps/` e `shaders/` não mudou.
 
 Siga "Build from source" no README. Para o launcher: `pnpm install` e
 `pnpm tauri build` dentro de `launcher`.
+
+## Trechos adaptados de outros projetos (GPL-3.0-or-later)
+
+- Port Gellhorn (luannzin): troca de `monitorx` e `mwaitx` no lugar, em `crates/larp-loader/src/console_insn.rs`.
+- deVIant, a partir de CNF Larp e Darner-nomesh-patch: desenhos das sombras distantes deixados de fora, em `crates/larp-gpu/src/draw.rs`.

@@ -133,3 +133,50 @@ memória de vídeo de 5330 MB.
 | Ritmo dos quadros | Medido em travadas longas por minuto |
 | Gargalo | Mostrado por partida desde a 2.1.0 |
 | Otimizador | Piloto automático, desde a 2.0.0 |
+
+## Método: teste automático (2.5.0)
+
+Uma partida só. O motor troca de opção a cada 30 s e descarta os 8 s iniciais de
+cada volta. Ordem: base, mais núcleos, base, árvores, base, gerador 2x. Cada opção
+é comparada com a média das duas bases vizinhas, porque a rua muda a cada minuto.
+O limite de FPS vai a 60 em todas as voltas e a distância, as pessoas e o trânsito
+ficam fixos. Só há vencedor com 3 voltas ou mais, diferença de 3% ou mais e pelo
+menos 75% das voltas concordando. Código: `crates/larp-hle/src/autolab.rs`.
+
+## Projetos estudados
+
+### Leila Winter Update (tshado, GPL-3.0), lido em 16/12/2026
+Motor do larpcity/larp com 41 patches. Só leitura do código; nada foi copiado.
+
+| Ideia | Serve aqui? |
+|---|---|
+| Modelo do DLSS por modo: K em Qualidade, M em Desempenho, L em Ultra (patch 26) | Usamos K em Qualidade, igual. Mas a nossa entrada é de 848x480, tamanho em que ele usaria M ou L. Candidato para os pontinhos das árvores (H6) |
+| Menos memória de cenário com o gerador de quadros ligado (38) | Daria 1288 MB nesta placa. O perfil Cidade já usa 850 |
+| Descritores antigos apagados (41) | O nosso motor já faz |
+| Tabela de shaders com trava de leitura (10), espera de pipeline dividida (15) | O nosso usa trava única. Ganho pequeno: só 2 das 52 travadas longas da última partida esperaram pipeline |
+| 48% da placa para o cenário (34) | Só para 8 GB ou mais |
+
+### Port Gellhorn (luannzin, GPL-3.0), lido em 16/12/2026
+RX 7600 com Xeon. Tem diário com medições.
+
+| Ideia | Serve aqui? |
+|---|---|
+| `monitorx`/`mwaitx` trocados no lugar no primeiro uso | Aplicado. Processador Intel não tem essas instruções, e cada uma virava uma exceção do Windows. Lá: 24 mil por segundo, 41,9 para 40,8 ms por quadro |
+| Laços de `clzero` trocados | O nosso já faz |
+| Espera girando 50 µs (`LARP_WAIT_SPIN_US`) | Não aplicado. Gasta processador, que aqui já é o limite |
+| `LARP_OPT_FAST_BIND`, `FAST_STAND`, `FAST_VIEWS` | Miram o nosso maior custo (`in.bind`). Comparar depois de ver `bind.*` no raio-X |
+| Páginas repetidas unidas causaram contornos pontilhados em gente e árvores | Outra suspeita para H6 |
+
+### deVIant (GPL-3.0), lido em 16/12/2026
+Para placas GTX 10. Quase tudo contorna a falta de mesh shader, que a RTX 4050 tem.
+
+| Ideia | Serve aqui? |
+|---|---|
+| Sombras do sol nas faixas distantes sem os desenhos de malha | No teste automático (`shadows`). Lá: 974 a 1338 desenhos a menos por quadro e 3 ms. Custo: objetos distantes sem sombra |
+| FSR 3.1 e gerador de quadros próprio | Não. A placa tem DLSS e o gerador da NVIDIA |
+
+### LarpCity 1.3.1, visto em 16/12/2026
+Só o programa pronto, sem código. O repositório não abriu daqui. Nada foi copiado nem executado.
+O nosso motor vem da mesma base. As trocas de shader dele são 157 arquivos, contra 182 nossos, em
+outra versão: não são intercambiáveis. Opções citadas no programa e ausentes no nosso, a estudar se
+o código aparecer: `LARP_OPT_SKIP_UNTOUCHED_LISTS`, `LARP_OPT_COPY_BATCH`, `LARP_OPT_LIST_REUSE`, `LARP_COPY_MEMO`.

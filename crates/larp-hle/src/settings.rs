@@ -1236,10 +1236,80 @@ fn autopilot_picks(opts: &[Opt], step: usize) -> [Pick; 3] {
     })
 }
 
+struct Autolab {
+    lab: crate::autolab::Lab,
+    last: Option<std::time::Instant>,
+    /// What the last change gave, by option. A different running value is a
+    /// change made by the player in F10, and then the test leaves for this run.
+    gave: Option<[Pick; 7]>,
+    off: bool,
+}
+
+static AUTOLAB: Mutex<Autolab> =
+    Mutex::new(Autolab { lab: crate::autolab::Lab::new(), last: None, gave: None, off: false });
+
+/// Once a frame in place of the autopilot, with `LARP_AUTOLAB=1`: measures the
+/// frame, and at the end of a turn says its figures and gives the next arm's
+/// options. `wanted`, what the file and the launcher show, stays the player's.
+fn autolab() {
+    let mut auto = AUTOLAB.lock().unwrap_or_else(|e| e.into_inner());
+    let now = std::time::Instant::now();
+    let took = auto.last.replace(now).map(|last| now - last);
+    if auto.off || !world_drawn() {
+        return;
+    }
+    let Some(took) = took else { return };
+    let mut guard = state();
+    let Some(s) = guard.as_mut() else { return };
+    if !s.live || !s.applied {
+        return;
+    }
+    let keys = auto.lab.arm().settings().map(|(key, _)| key);
+    let running = keys.map(|key| s.opts.iter().find(|o| o.def.key == key).and_then(|o| o.queued.unwrap_or(o.running)));
+    let fixed = s.opts.iter().any(|o| keys.contains(&o.def.key) && o.env.is_some());
+    if fixed || auto.gave.is_some_and(|gave| gave != running) {
+        auto.off = true;
+        larp_gpu::list::translators(None);
+        larp_gpu::cardmem::lab_shadows(None);
+        println!("autolab        off for this run, the player or the launch chose these options");
+        return;
+    }
+    if auto.gave.is_some() {
+        let (drawn, card) = larp_gpu::cardmem::lab_counts();
+        let Some(t) = auto.lab.frame(took, drawn, card) else { return };
+        println!(
+            "autolab        arm={} fps={:.2} p95_ms={:.1} long={} draws={:.0} card_mb={} seconds={:.1}",
+            t.arm.name(), t.fps, t.p95_ms, t.long, t.draws, t.card_mb, t.seconds
+        );
+    }
+    let arm = auto.lab.arm();
+    let picks = arm.settings().map(|(key, text)| {
+        let o = s.opts.iter_mut().find(|o| o.def.key == key)?;
+        let pick = text.and_then(|text| o.def.choices.iter().position(|c| c.text == text));
+        if o.queued.unwrap_or(o.running) != pick {
+            if o.def.target.in_block() {
+                o.queued = Some(pick);
+                QUEUED.store(true, Ordering::Release);
+            } else {
+                o.running = pick;
+                ours(o.def.target, pick.map(|i| o.def.choices[i].value));
+            }
+        }
+        pick
+    });
+    auto.gave = Some(picks);
+    larp_gpu::list::translators(arm.translators());
+    larp_gpu::cardmem::lab_shadows(arm.shadows());
+}
+
 /// Once a frame, before waiting changes are given ([`asking`]): measures the
 /// frame and moves the three options by a step when the rate asks for it.
 /// `wanted`, what the file and the launcher show, stays the player's.
 fn autopilot() {
+    if larp_gpu::list::autolab_enabled() {
+        autolab();
+        return;
+    }
     if !autopilot_enabled() {
         return;
     }

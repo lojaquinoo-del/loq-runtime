@@ -16,6 +16,7 @@ mod host;
 pub mod modules;
 pub mod mouselook;
 pub mod native_actions;
+mod autolab;
 mod autopilot;
 pub mod population;
 mod registry;

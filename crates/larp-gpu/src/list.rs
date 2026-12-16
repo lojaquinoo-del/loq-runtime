@@ -3182,6 +3182,19 @@ pub(crate) fn thin_on() -> bool {
 
 /// A frame the title presented (`LARP_DEFER_LISTS=auto` chooses who
 /// translates from them).
+/// Whether this run is an automatic test (`LARP_AUTOLAB=1`): translating
+/// threads are then made for its widest arm.
+pub fn autolab_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_AUTOLAB").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// How many of the threads that translate lists may take work from now on;
+/// `None`: the count of a run without the test.
+pub fn translators(most: Option<usize>) {
+    thin::allow(most);
+}
+
 pub(crate) fn thin_frame(now: std::time::Instant) {
     thin::frame(now);
 }

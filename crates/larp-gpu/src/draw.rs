@@ -3822,6 +3822,7 @@ pub(crate) fn dispatched() -> u64 {
 ///
 /// `size`: what the engine's setter stored for the view (0: nothing).
 fn root_view(list: &HostList, memo: &mut Memo, address: u64, size: u64) -> Lookup<u64> {
+    let _part = crate::xray::part(crate::xray::Op::InRoots);
     // A root view at a null address: a buffer of zeros, what a null view
     // reads, and no copy of the memory from 0 on.
     if crate::shadow::in_null_page(address) {
@@ -5190,6 +5191,7 @@ impl State {
         compute: bool,
         writes: bool,
     ) -> Option<crate::memory::Ready> {
+        let _part = crate::xray::part(crate::xray::Op::InMemory);
         let heap = match self.heaps[0] {
             0 => None,
             h => crate::descriptor::heap(h as This).host(),
@@ -5524,6 +5526,7 @@ impl State {
             }
             // SAFETY: an open list and a live pipeline.
             let set_pipeline = || unsafe { l.SetPipelineState(&p.pso) };
+            let _part = crate::xray::part(crate::xray::Op::InPso);
             if let Some(trace) = &p.bind_trace {
                 let (bind, elapsed_us) = if compute {
                     trace.measure(set_pipeline)
@@ -6225,6 +6228,7 @@ impl State {
     /// first megabyte was never brought up to date - meshes without bodies,
     /// exploded triangles.)
     fn root_srv(&mut self, list: &HostList, address: u64, size: u64, biased: bool) -> Lookup<u64> {
+        let _part = crate::xray::part(crate::xray::Op::InRoots);
         #[cfg(feature = "diagnostics")]
         let null = |why: u8| {
             crate::nullviews::path(crate::nullviews::PATH_ROOT);
@@ -6268,6 +6272,7 @@ impl State {
     /// view shifts by host slot (`larp_shader::emit::SLOT_SHIFTS`), held
     /// by `list`.
     fn view_shifts(&mut self, list: &HostList) -> Option<u64> {
+        let _part = crate::xray::part(crate::xray::Op::InHeaps);
         let heap = self
             .heaps
             .iter()
@@ -6302,6 +6307,7 @@ impl State {
     /// copy. A list refreshes them where it first runs such a shader;
     /// title writes recorded later in the same list are not seen.
     fn heap_buffers(&mut self, list: &HostList) -> Option<u64> {
+        let _part = crate::xray::part(crate::xray::Op::InHeaps);
         let _zone = larp_tracy::zone_fine!("draw: heap buffer views pass");
         let heap = self
             .heaps
@@ -7613,11 +7619,30 @@ impl State {
         out
     }
 
+    /// Whether a mesh draw now goes to a far cascade of the sun's shadows that
+    /// [`skip_far_shadows`] leaves out. Read from what the title set, since the
+    /// host list may not have its targets yet (`pending_replay`).
+    fn far_shadow(&self) -> bool {
+        let keep = SHADOWS_KEPT.load(Ordering::Relaxed);
+        if keep == u32::MAX || !self.target_handles.is_empty() {
+            return false;
+        }
+        let (Some(vp), Some(record)) = (self.viewports.first(), self.depth_view) else {
+            return false;
+        };
+        let Some(texture) = crate::resource::host_resource(record.resource) else {
+            return false;
+        };
+        // SAFETY: a live host texture.
+        let desc = unsafe { texture.GetDesc() };
+        shadow_cell(desc.Width as f32, desc.Height as f32, vp).is_some_and(|cell| cell >= keep)
+    }
+
     /// Runs a mesh dispatch of `x` groups on the host (the title's mesh
     /// programs are one-dimensional).
     pub(crate) fn dispatch_mesh(&mut self, list: &HostList, x: u32) {
         self.rect_indirect_cache = None;
-        if self.masked_out() {
+        if self.masked_out() || self.far_shadow() {
             return;
         }
         // More than 65,535 groups in a dimension is undefined on the host
@@ -7978,6 +8003,7 @@ impl State {
         entry: u32,
         steady_out: &mut bool,
     ) -> Result<u64, UploadUnavailable> {
+        let _part = crate::xray::part(crate::xray::Op::InPromoted);
         let Some(&Root::Table(table)) = self.roots_ref(compute).get(usize::from(table_slot)) else {
             return Ok(crate::shadow::zeros().unwrap_or(0));
         };
@@ -8128,6 +8154,7 @@ impl State {
         max_bytes: u32,
         steady_out: &mut bool,
     ) -> Result<(u64, u32), UploadUnavailable> {
+        let _part = crate::xray::part(crate::xray::Op::InPromoted);
         let mut zeros = |why: PromotedNull| {
             why.mark(steady_out);
             inc_promoted_srv(9);
@@ -8644,6 +8671,7 @@ impl State {
         kind: ResourceType,
         steady_out: &mut bool,
     ) -> Option<(u32, u32)> {
+        let _part = crate::xray::part(crate::xray::Op::InPromoted);
         use crate::descriptor::{DecodedRecord, stage};
         let uav = kind == ResourceType::Uav;
         let is_raw_view = (encoded_shape & 0x3F) == 11;
@@ -8963,6 +8991,7 @@ impl State {
         list_ctx: Option<(&crate::descriptor::Heap, &crate::descriptor::host::HostHeap, usize, bool, u64, u64)>,
         made: &mut Vec<(u8, u32)>,
     ) -> Option<D3D12_GPU_DESCRIPTOR_HANDLE> {
+        let _part = crate::xray::part(crate::xray::Op::InTables);
         #[cfg(feature = "diagnostics")]
         use crate::descriptor::host::drawstat;
         #[cfg(feature = "diagnostics")]
@@ -10805,7 +10834,7 @@ impl State {
         const DISPATCH: u32 = 2;
         const MESH: u32 = 10;
         // (done: nothing of it exists)
-        if kind != DISPATCH && self.masked_out() {
+        if kind != DISPATCH && self.masked_out() || kind == MESH && self.far_shadow() {
             return true;
         }
         #[cfg(feature = "diagnostics")]
@@ -14429,5 +14458,50 @@ mod promoted_stage_cache_tests {
             .promoted_stage_cache
             .lookup(0x5000, 0x9000, false, &state.graphics, &state.table_slots[0])
             .is_none());
+    }
+}
+
+/// How many cascades of the sun's shadows, from the nearest, get their mesh
+/// draws; `u32::MAX`: all of them.
+static SHADOWS_KEPT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+/// From now on the mesh draws of the sun's cascades past the nearest `keep` are
+/// left out (`None`: none are), so far objects cast no shadow. Each such draw is
+/// work for the threads that translate lists.
+///
+/// Adapted from deVIant (`VICTORY_SKIP_SHADOW_MESH`), itself from CNF Larp and
+/// Darner-nomesh-patch, GPL-3.0-or-later: 974 to 1338 draws a frame fewer there.
+pub fn skip_far_shadows(keep: Option<u32>) {
+    SHADOWS_KEPT.store(keep.unwrap_or(u32::MAX), Ordering::Relaxed);
+}
+
+/// The cascade `vp` is, counted from the nearest, in a depth texture of `w` by
+/// `h` that holds a few of them as equal squares. `None`: it fills the texture
+/// (a lamp's map), or the texture holds more squares than the sun has cascades.
+fn shadow_cell(w: f32, h: f32, vp: &D3D12_VIEWPORT) -> Option<u32> {
+    if !(vp.Width >= 1.0 && vp.Width == vp.Height) {
+        return None;
+    }
+    let (columns, rows) = ((w / vp.Width).round(), (h / vp.Height).round());
+    if !(2.0..=8.0).contains(&(columns * rows)) {
+        return None;
+    }
+    let (x, y) = ((vp.TopLeftX / vp.Width).round(), (vp.TopLeftY / vp.Height).round());
+    Some((y * columns + x).max(0.0) as u32)
+}
+
+#[cfg(test)]
+mod shadow_tests {
+    use super::*;
+
+    #[test]
+    fn cascades_are_told_from_lamps() {
+        let vp = |x, y, side| D3D12_VIEWPORT { TopLeftX: x, TopLeftY: y, Width: side, Height: side, MinDepth: 0.0, MaxDepth: 1.0 };
+        let cells = [0.0, 768.0, 1536.0, 2304.0].map(|y| shadow_cell(768.0, 3072.0, &vp(0.0, y, 768.0)));
+        assert_eq!(cells, [Some(0), Some(1), Some(2), Some(3)]);
+        assert_eq!(shadow_cell(1536.0, 1536.0, &vp(768.0, 768.0, 768.0)), Some(3));
+        assert_eq!(shadow_cell(512.0, 512.0, &vp(0.0, 0.0, 512.0)), None, "a lamp");
+        assert_eq!(shadow_cell(4096.0, 4096.0, &vp(0.0, 1024.0, 512.0)), None, "many lamps");
+        assert_eq!(shadow_cell(1280.0, 720.0, &D3D12_VIEWPORT { Width: 1280.0, Height: 720.0, ..vp(0.0, 0.0, 1.0) }), None);
     }
 }

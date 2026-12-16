@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { FULL_TREES, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
-import { causes, limitedBy, perMinute, reportText } from '../src/loq/session.ts'
+import { causes, limitedBy, perMinute, reportText, verdict } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
 
@@ -94,7 +94,7 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
 
 test('the session report only blames what was measured', () => {
   const empty = { ended: 1, seconds: 600, fps: 30, worstFps: 30, slowFrameMs: 34, hitches: 0, vramPeakMb: null, vramBudgetMb: null, vramFull: null,
-    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, longHitches: 0, draws: null, prepareMs: null, movedMb: null, playSeconds: 600, idleCopiesMb: null, ownCopies: null, steps: [], others: [], boosted: false, settings: [] }
+    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, longHitches: 0, draws: null, prepareMs: null, movedMb: null, playSeconds: 600, idleCopiesMb: null, ownCopies: null, trials: [], steps: [], others: [], boosted: false, settings: [] }
   assert.deepEqual(causes(empty), [])
   assert.deepEqual(causes({ ...empty, vramPeakMb: 5427, vramBudgetMb: 5120, cpu: 88, cpuMhz: 1800, others: [{ name: 'chrome.exe', cpu: 30 }] }), ['vram', 'others', 'clock'])
   assert.deepEqual(causes({ ...empty, damagedFile: 'levels.rpf', damagedRecords: 10, commitFreeMinMb: 286 }), ['file', 'commit'])
@@ -151,6 +151,11 @@ test('the default theme is blue everywhere and the orange one cannot return', ()
   for (const source of sources) assert.doesNotMatch(source, /buildThemeForPreset\('ember'\)|id: 'ember'/)
   assert.match(sources[3], /buildThemeForPreset\('loq'\)/)
   assert.doesNotMatch(readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8'), /data-theme="ember"/)
+})
+
+test('a test only has a winner when its turns agree', () => {
+  const of = (turns, faster, fps, baseFps = 20) => verdict({ turns, faster, fps, baseFps })
+  assert.deepEqual([of(2, 2, 30), of(4, 4, 24), of(4, 0, 16), of(4, 2, 20.4), of(4, 2, 23), of(4, 2, 17)], ['few', 'better', 'worse', 'same', 'mixed', 'mixed'])
 })
 
 test('full trees use values that the engine has', () => {

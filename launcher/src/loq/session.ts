@@ -1,3 +1,7 @@
+export interface Trial {
+  arm: string; turns: number; faster: number; fps: number; baseFps: number
+  long: number; baseLong: number; cardMb: number; baseCardMb: number
+}
 export interface Session {
   ended: number; seconds: number; fps: number | null; worstFps: number | null; slowFrameMs: number | null; hitches: number
   vramPeakMb: number | null; vramBudgetMb: number | null; vramFull: number | null
@@ -6,7 +10,7 @@ export interface Session {
   commitFreeMinMb: number | null; damagedFile: string | null; damagedRecords: number
   pilotMoves: number; pilotLightest: number
   longHitches: number; draws: number | null; prepareMs: number | null; movedMb: number | null
-  playSeconds: number; idleCopiesMb: number | null; ownCopies: [number, number] | null; steps: { name: string; ms: number }[]
+  playSeconds: number; idleCopiesMb: number | null; ownCopies: [number, number] | null; trials: Trial[]; steps: { name: string; ms: number }[]
   others: { name: string; cpu: number }[]; boosted: boolean; settings: string[]
 }
 
@@ -43,6 +47,19 @@ export function limitedBy(s: Session): Limit {
   return s.gpu >= 92 ? 'gpu' : s.gpu <= 85 ? 'cpu' : null
 }
 
+/**
+ * A verdict only where the turns agree. The base swings by itself from one
+ * street to the next, so a small or mixed difference is no result.
+ */
+export type Verdict = 'few' | 'better' | 'worse' | 'same' | 'mixed'
+export function verdict({ turns, faster, fps, baseFps }: Trial): Verdict {
+  if (turns < 3) return 'few'
+  const gain = fps / baseFps - 1
+  if (Math.abs(gain) < 0.03) return 'same'
+  if (gain > 0) return faster / turns >= 0.75 ? 'better' : 'mixed'
+  return faster / turns <= 0.25 ? 'worse' : 'mixed'
+}
+
 /** Plain text to paste in a chat. It holds no path, user name or serial. */
 export function reportText(s: Session, version: string, gpu: string): string {
   const show = (value: number | null, unit = '') => value == null ? '-' : value + unit
@@ -57,6 +74,7 @@ export function reportText(s: Session, version: string, gpu: string): string {
     `vram: pico ${show(s.vramPeakMb)} de ${show(s.vramBudgetMb)} MB · cheia em ${show(s.vramFull, '%')}`,
     `copias paradas na placa: ${show(s.idleCopiesMb, ' MB')} · avulsas ${s.ownCopies ? `${s.ownCopies[0]} em ${s.ownCopies[1]} ms` : '-'}`,
     `raio-x (ms por quadro, somando threads): ${s.steps.map(step => `${step.name} ${step.ms}`).join(' · ') || '-'}`,
+    ...s.trials.map(t => `teste ${t.arm}: ${t.fps} fps contra ${t.baseFps} · melhor em ${t.faster} de ${t.turns} · travadas ${t.long} contra ${t.baseLong} · vram ${t.cardMb} contra ${t.baseCardMb} MB`),
     `gpu: ${show(s.gpu, '%')} · ${show(s.gpuWatts, ' W')} · max ${show(s.gpuTemperature, ' C')}`,
     `cpu: ${show(s.cpu, '%')} · jogo ${show(s.engineCpu, '%')} · ${show(s.cpuMhz, ' MHz')}`,
     `ram livre minima: ${s.ramFreeMin == null ? '-' : (s.ramFreeMin / 2 ** 30).toFixed(1) + ' GB'}`,

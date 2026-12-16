@@ -104,6 +104,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_AUTOPILOT",
     "LARP_COMPACT_TEXTURES",
     "LARP_THIN_THREADS",
+    "LARP_AUTOLAB",
     "LARP_DS_TRIGGERS",
     "LARP_DS_HAPTICS",
     "LARP_DS_TRIGGER_STRENGTH",
@@ -468,6 +469,12 @@ pub(super) fn build(
         child.env("LARP_THIN_THREADS", "10");
     } else {
         child.env_remove("LARP_THIN_THREADS");
+    }
+    if kind == Kind::Play && launch.autolab {
+        // Its base arm is the engine as it comes.
+        child.env("LARP_AUTOLAB", "1").env_remove("LARP_THIN_THREADS");
+    } else {
+        child.env_remove("LARP_AUTOLAB");
     }
     // DualSense: left unset when on, so they turn on only while a PlayStation
     // pad is connected (`1` would force the PS5 rumble curve on Xbox pads too).
