@@ -1,0 +1,11 @@
+PILOTO AUTOMATICO - VERSAO DE TESTE
+
+1. Feche o jogo e o LOQ Runtime.
+2. Copie os arquivos deste ZIP para a pasta do LOQ Runtime.
+3. Abra LIGAR PILOTO.bat e clique em Jogar como sempre.
+
+Para desfazer: feche tudo e abra VOLTAR AO NORMAL.bat.
+Faca isso tambem antes de instalar uma atualizacao do programa.
+
+O piloto mexe so em distancia de visao, pedestres e transito, durante o jogo.
+Se voce mudar um desses tres no menu F10, ele se desliga ate a proxima partida.

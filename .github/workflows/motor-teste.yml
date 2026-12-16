@@ -1,0 +1,36 @@
+name: Piloto automatico (teste)
+on:
+  push:
+    branches: [teste-piloto]
+permissions:
+  contents: read
+concurrency:
+  group: piloto-teste
+  cancel-in-progress: true
+jobs:
+  compilar:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Testar e compilar
+        shell: pwsh
+        run: |
+          $kits = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+          $env:DXC = (Get-ChildItem "$kits\10.*\x64\dxc.exe" | Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1).FullName
+          $env:RUSTFLAGS = '-C target-cpu=x86-64-v3'
+          $env:VODKA_BUILD_ID = $env:GITHUB_SHA.Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+          cargo test --locked -p larp-hle --lib --target x86_64-pc-windows-msvc -- autopilot
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --release --locked -p larp --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory saida | Out-Null
+          Copy-Item target\x86_64-pc-windows-msvc\release\vodka.exe saida\vodka-piloto.exe
+          Copy-Item scripts\piloto\* saida\
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LOQ-Piloto-teste
+          path: saida
+          if-no-files-found: error

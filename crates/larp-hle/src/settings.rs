@@ -1207,6 +1207,90 @@ pub unsafe fn updating(manager: usize) {
     unsafe { count::entered(manager) };
 }
 
+struct Autopilot {
+    pilot: crate::autopilot::Pilot,
+    last: Option<std::time::Instant>,
+    /// What it gave last, per option. A different running value is a change
+    /// made by the player in F10, and then the autopilot leaves for this run.
+    gave: Option<[Pick; 3]>,
+    off: bool,
+}
+
+static AUTOPILOT: Mutex<Autopilot> =
+    Mutex::new(Autopilot { pilot: crate::autopilot::Pilot::new(), last: None, gave: None, off: false });
+
+const AUTOPILOT_KEYS: [&str; 3] = ["draw_scale", "crowd_density", "traffic_density"];
+
+fn autopilot_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_AUTOPILOT").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// The picks of a step, in the order of [`AUTOPILOT_KEYS`].
+fn autopilot_picks(opts: &[Opt], step: usize) -> [Pick; 3] {
+    let (draw, density) = crate::autopilot::STEPS[step];
+    let mut texts = [draw, density, density].into_iter();
+    AUTOPILOT_KEYS.map(|key| {
+        let text = texts.next()?;
+        opts.iter().find(|o| o.def.key == key)?.def.choices.iter().position(|c| c.text == text)
+    })
+}
+
+/// Once a frame, before waiting changes are given ([`asking`]): measures the
+/// frame and moves the three options by a step when the rate asks for it.
+/// `wanted`, what the file and the launcher show, stays the player's.
+fn autopilot() {
+    if !autopilot_enabled() {
+        return;
+    }
+    let mut auto = AUTOPILOT.lock().unwrap_or_else(|e| e.into_inner());
+    let now = std::time::Instant::now();
+    let took = auto.last.replace(now).map(|last| now - last);
+    // Menus, loads and films are not the cost of a street.
+    if auto.off || !world_drawn() {
+        return;
+    }
+    let Some(took) = took else { return };
+    let mut guard = state();
+    let Some(s) = guard.as_mut() else { return };
+    if !s.live || !s.applied {
+        return;
+    }
+    let running = AUTOPILOT_KEYS.map(|key| s.opts.iter().find(|o| o.def.key == key).and_then(|o| o.queued.unwrap_or(o.running)));
+    let fixed = s.opts.iter().any(|o| AUTOPILOT_KEYS.contains(&o.def.key) && o.env.is_some());
+    if fixed || auto.gave.is_some_and(|gave| gave != running) {
+        auto.off = true;
+        println!("autopilot      off for this run, the player or the launch chose these options");
+        return;
+    }
+    let cap = s.opts.iter().find(|o| o.def.key == "frame_rate").and_then(|o| o.written().or(o.title));
+    let cap = cap.filter(|fps| (20.0..=60.0).contains(fps)).unwrap_or(30.0);
+    let (step, fps) = match (auto.gave, auto.pilot.frame(took, cap)) {
+        (None, _) => (auto.pilot.step(), None),
+        (Some(_), Some((step, fps))) => (step, Some(fps)),
+        (Some(_), None) => return,
+    };
+    let picks = autopilot_picks(&s.opts, step);
+    for (key, pick) in AUTOPILOT_KEYS.into_iter().zip(picks) {
+        let Some(o) = s.opts.iter_mut().find(|o| o.def.key == key) else { continue };
+        if o.def.target.in_block() {
+            o.queued = Some(pick);
+            QUEUED.store(true, Ordering::Release);
+        } else {
+            o.running = pick;
+            ours(o.def.target, pick.map(|i| o.def.choices[i].value));
+        }
+    }
+    auto.gave = Some(picks);
+    let (draw, density) = crate::autopilot::STEPS[step];
+    println!(
+        "autopilot      step {} of {} at {} fps, limit {cap}: draw distance {draw}, crowd and traffic {density}",
+        step + 1,
+        crate::autopilot::STEPS.len(),
+        fps.map_or("-".to_owned(), |fps| format!("{fps:.1}"))
+    );
+}
+
 /// At the entry of `frame_settings_mgr_needs_update(manager)`: a change
 /// waiting to take effect in this run goes to the manager's set in a copy
 /// of its current block, unless the manager holds a pending or a
@@ -1233,6 +1317,7 @@ pub unsafe fn asking(manager: usize) {
         // SAFETY: the caller's.
         unsafe { hdr_step(manager) };
     }
+    autopilot();
     if !QUEUED.load(Ordering::Acquire) {
         return;
     }
