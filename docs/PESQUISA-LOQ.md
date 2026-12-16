@@ -180,3 +180,10 @@ Só o programa pronto, sem código. O repositório não abriu daqui. Nada foi co
 O nosso motor vem da mesma base. As trocas de shader dele são 157 arquivos, contra 182 nossos, em
 outra versão: não são intercambiáveis. Opções citadas no programa e ausentes no nosso, a estudar se
 o código aparecer: `LARP_OPT_SKIP_UNTOUCHED_LISTS`, `LARP_OPT_COPY_BATCH`, `LARP_OPT_LIST_REUSE`, `LARP_COPY_MEMO`.
+
+### OpenScarlett (AGPL-3.0), lido em 16/12/2026
+Camada geral para jogos de Xbox Series, em C++. Só leitura; nada foi copiado.
+O jogo mais novo testado por eles ainda não passa da tela inicial, numa RTX 5090. Minecraft fica em torno de 60 FPS.
+Não tem mapa de desempenho para cidade aberta: grava listas, descritores e shaders de forma mais simples que o nosso.
+O nosso já tem o equivalente do que interessava: destile na placa, pipelines de partidas anteriores prontos
+antes do uso e `monitorx`/`mwaitx`. Nada a aplicar.
