@@ -191,3 +191,17 @@ antes do uso e `monitorx`/`mwaitx`. Nada a aplicar.
 ### xbox-emulator, continuação do TomBox (GPL-3.0), visto em 16/12/2026
 Emulador geral. O README diz que GTA VI nunca rodou nele, e que faltam mesh shaders e shaders sem
 assinatura, que o nosso já trata. Lido o README e a estrutura, não o código inteiro. Nada a aplicar.
+
+### GTA6-PC-Port-Archive (Guernica4u), visto em 16/12/2026
+Arquivo com o código de 21 projetos, entre eles VODKA e LarpCity, e as discussões do LarpCity. Sem jogo dentro, segundo o README.
+
+- VODKA arquivado é o 0.7.6, a mesma base deste projeto. Só diferem os arquivos que nós mudamos.
+- Corrige a nota do LarpCity acima: agora há código. `LARP_COPY_MEMO`: o nosso já guarda a última busca por faixa
+  (`draw::Memo`). `LARP_FAST_HEAP_TABLES`: já temos. `OPT_COPY_BATCH` e `OPT_LIST_REUSE`: a comparar com o 0.7.6, que já junta cópias.
+- Aplicado: `insertq` vira chamada a código nativo (`insertq_thunk.rs`, do LarpCity). Port Gellhorn contou de 450 a 2300
+  exceções por segundo num Xeon. Ganho aqui: a medir pelo contador `by_kind`.
+- No teste automático: prioridade das threads que gravam as listas. No LarpCity, na cidade: 3,6 ms a menos por quadro com
+  8 núcleos e 6,1 ms com 6. O nosso motor já tinha (`LARP_RECORD_PRIORITY`), desligado, e numa arquitetura diferente: o
+  ganho pode não se repetir.
+- Relatos parecidos com o nosso: 5554 e 6071 (processador limita; 6 núcleos fortes cheios, 8 econômicos quase parados).
+- Contornos em árvores distantes: 3027 e 3368, em placas AMD. Não é prova para a nossa.

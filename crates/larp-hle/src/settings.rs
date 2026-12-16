@@ -1271,6 +1271,7 @@ fn autolab() {
         auto.off = true;
         larp_gpu::list::translators(None);
         larp_gpu::cardmem::lab_shadows(None);
+        crate::modules::placement::raise_recording(false);
         println!("autolab        off for this run, the player or the launch chose these options");
         return;
     }
@@ -1300,6 +1301,7 @@ fn autolab() {
     auto.gave = Some(picks);
     larp_gpu::list::translators(arm.translators());
     larp_gpu::cardmem::lab_shadows(arm.shadows());
+    crate::modules::placement::raise_recording(arm == crate::autolab::Arm::Priority);
 }
 
 /// Once a frame, before waiting changes are given ([`asking`]): measures the

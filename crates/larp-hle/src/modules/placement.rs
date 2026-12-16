@@ -930,14 +930,27 @@ fn priority_opt_in(value: Option<&str>) -> bool {
 /// so the runner scopes the boost to the title's actual render phases.
 pub fn recording_priority_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| priority_opt_in(std::env::var("LARP_RECORD_PRIORITY").ok().as_deref()))
+    *ON.get_or_init(|| {
+        let asked = priority_opt_in(std::env::var("LARP_RECORD_PRIORITY").ok().as_deref());
+        RECORDING_RAISED.store(asked, Relaxed);
+        // The automatic test switches it during the run, so the hook is there from the start.
+        asked || larp_gpu::list::autolab_enabled()
+    })
+}
+
+/// Whether a phase that starts now is recorded at the raised priority.
+static RECORDING_RAISED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// For the automatic test ([`crate::autolab`]).
+pub(crate) fn raise_recording(on: bool) {
+    RECORDING_RAISED.store(on, Relaxed);
 }
 
 /// Preserve the title's priority cap and any priority change during a phase.
 /// In particular, a serial phase can run on a thread with other duties.
 pub fn with_recording_priority<T>(record: impl FnOnce() -> T) -> T {
     use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadPriority, SetThreadPriority};
-    if !recording_priority_enabled() {
+    if !recording_priority_enabled() || !RECORDING_RAISED.load(Relaxed) {
         return record();
     }
     // SAFETY: the pseudo-handle is used synchronously on the calling thread.

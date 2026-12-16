@@ -10,6 +10,8 @@ pub(crate) enum Arm {
     Base,
     /// More threads to translate the title's lists.
     Cores,
+    /// The title's threads record its lists at a raised priority.
+    Priority,
     /// Objects keep their detail further out, and small ones stay.
     Trees,
     /// Far objects cast no shadow of the sun.
@@ -23,6 +25,7 @@ impl Arm {
         match self {
             Arm::Base => "base",
             Arm::Cores => "cores",
+            Arm::Priority => "priority",
             Arm::Trees => "trees",
             Arm::Shadows => "shadows",
             Arm::Frames => "frames",
@@ -59,8 +62,9 @@ impl Arm {
 pub(crate) const MOST_TRANSLATORS: usize = 10;
 
 /// The base comes back between every two others: a street changes by the minute.
-const TURNS: [Arm; 8] =
-    [Arm::Base, Arm::Cores, Arm::Base, Arm::Shadows, Arm::Base, Arm::Trees, Arm::Base, Arm::Frames];
+const TURNS: [Arm; 10] = [
+    Arm::Base, Arm::Cores, Arm::Base, Arm::Priority, Arm::Base, Arm::Shadows, Arm::Base, Arm::Trees, Arm::Base, Arm::Frames,
+];
 /// Models stream in and buffers are made after a change. That is not counted.
 const SETTLE: Duration = Duration::from_secs(8);
 const TURN: Duration = Duration::from_secs(30);
@@ -154,7 +158,7 @@ mod tests {
     fn a_turn_leaves_its_start_out_and_the_base_stands_beside_every_arm() {
         let mut lab = Lab::new();
         let (mut drawn, mut turns) = (0, Vec::new());
-        while turns.len() < 9 {
+        while turns.len() < 11 {
             // The change itself is slow: none of it may be counted.
             let took = if lab.elapsed < Duration::from_secs(5) { Duration::from_millis(500) } else { FRAME };
             drawn += 4000;
@@ -164,7 +168,7 @@ mod tests {
         assert!(turns.iter().all(|t| t.seconds > 21.0 && t.seconds < 23.0));
         let arms: Vec<_> = turns.iter().map(|t| t.arm).collect();
         assert!(arms.windows(2).all(|w| (w[0] == Arm::Base) != (w[1] == Arm::Base)));
-        assert_eq!([arms[1], arms[3], arms[5], arms[7]], [Arm::Cores, Arm::Shadows, Arm::Trees, Arm::Frames]);
+        assert_eq!([arms[1], arms[3], arms[5], arms[7], arms[9]], [Arm::Cores, Arm::Priority, Arm::Shadows, Arm::Trees, Arm::Frames]);
     }
 
     #[test]

@@ -23,6 +23,8 @@
 //! The decoding, the bit-field arithmetic and the loop's arithmetic touch no
 //! Windows interface; the rest is compiled for Windows only.
 
+mod insertq_thunk;
+
 use iced_x86::{Code, Decoder, DecoderError, DecoderOptions, OpKind, Register};
 #[cfg(windows)]
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
@@ -528,7 +530,10 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
         unsafe { std::ptr::copy_nonoverlapping(rip as *const u8, bytes.as_mut_ptr(), WINDOW) };
         decoded = classify(&bytes, rip);
     }
-    let Some(op) = decoded.op else { return 0 };
+    let Some(op) = decoded.op else {
+        // An `insertq` this thread faulted on became a call meanwhile: run it.
+        return if insertq_thunk::resumes(rip) { -1 } else { 0 };
+    };
     if matches!(op, Op::Monitorx | Op::Mwaitx) && wait_patch_enabled() {
         let len = decoded.next.wrapping_sub(rip) as usize;
         // SAFETY: the title's code, where the instruction just faulted, and its
@@ -649,6 +654,10 @@ unsafe fn apply(ctx: &mut CONTEXT, op: Op, next: u64) -> bool {
             };
         }
         Op::Insertq { dst, src, field } => {
+            if let Field::Immediate { len, index } = field {
+                // SAFETY: the instruction the processor ran, ending at `next`.
+                unsafe { insertq_thunk::patch(ctx.Rip, next, dst, src, len, index) };
+            }
             // SAFETY: as above.
             let xmm = unsafe { &mut ctx.Anonymous.FltSave.XmmRegisters };
             let Some(&s) = xmm.get(src) else { return false };
@@ -866,6 +875,13 @@ unsafe fn jump_over(at: u64, len: usize) -> bool {
 #[cfg(windows)]
 const WAIT_NOPS: [&[u8]; 4] =
     [&[0x0f, 0x1f, 0x00], &[0x0f, 0x1f, 0x40, 0x00], &[0xf3, 0x90, 0x90], &[0xf3, 0x90, 0x66, 0x90]];
+
+/// Reads the switches, before any title code runs.
+#[cfg(windows)]
+pub(crate) fn configure() {
+    insertq_thunk::configure();
+    wait_patch_enabled();
+}
 
 /// `LARP_MWAITX_PATCH=0` leaves every `monitorx` and `mwaitx` to the handler.
 #[cfg(windows)]

@@ -43,3 +43,4 @@ Siga "Build from source" no README. Para o launcher: `pnpm install` e
 
 - Port Gellhorn (luannzin): troca de `monitorx` e `mwaitx` no lugar, em `crates/larp-loader/src/console_insn.rs`.
 - deVIant, a partir de CNF Larp e Darner-nomesh-patch: desenhos das sombras distantes deixados de fora, em `crates/larp-gpu/src/draw.rs`.
+- LarpCity (larpcity/larp): `insertq` por código nativo, em `crates/larp-loader/src/console_insn/insertq_thunk.rs`.

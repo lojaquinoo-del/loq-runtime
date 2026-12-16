@@ -339,7 +339,7 @@ function sessionCard(): string {
 }
 
 function trialRow(t: Trial): string {
-  const names: Record<string, string> = { cores: l('More cores', 'Mais núcleos'), shadows: l('No far shadows', 'Sem sombras distantes'), trees: l('Full trees', 'Árvores completas'), frames: l('Frame generation 2x', 'Geração de quadros 2x') }
+  const names: Record<string, string> = { cores: l('More cores', 'Mais núcleos'), priority: l('Recording priority', 'Prioridade de gravação'), shadows: l('No far shadows', 'Sem sombras distantes'), trees: l('Full trees', 'Árvores completas'), frames: l('Frame generation 2x', 'Geração de quadros 2x') }
   const gain = num((t.fps / t.baseFps - 1) * 100, 0)
   // Frame generation shows two frames for each of the game's.
   const shown = t.arm === 'frames' ? l(` (${num(t.fps * 2, 0)} on screen)`, ` (${num(t.fps * 2, 0)} na tela)`) : ''
