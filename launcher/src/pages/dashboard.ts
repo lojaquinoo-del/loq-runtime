@@ -339,7 +339,7 @@ function sessionCard(): string {
 }
 
 function trialRow(t: Trial): string {
-  const names: Record<string, string> = { cores: l('More cores', 'Mais núcleos'), trees: l('Full trees', 'Árvores completas'), frames: l('Frame generation 2x', 'Geração de quadros 2x') }
+  const names: Record<string, string> = { cores: l('More cores', 'Mais núcleos'), shadows: l('No far shadows', 'Sem sombras distantes'), trees: l('Full trees', 'Árvores completas'), frames: l('Frame generation 2x', 'Geração de quadros 2x') }
   const gain = num((t.fps / t.baseFps - 1) * 100, 0)
   // Frame generation shows two frames for each of the game's.
   const shown = t.arm === 'frames' ? l(` (${num(t.fps * 2, 0)} on screen)`, ` (${num(t.fps * 2, 0)} na tela)`) : ''
@@ -372,8 +372,8 @@ function labCard(): string {
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
     <div class="pilot-row lab-first"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
-    <p class="profile-note">${esc(l('Play one game of about 15 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. Turn it off when you have the result.',
-      'Jogue uma partida só, de uns 15 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Desligue quando tiver o resultado.'))}</p></div>
+    <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. Turn it off when you have the result.',
+      'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Desligue quando tiver o resultado.'))}</p></div>
     <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
     ${trialsTable()}
     <div class="pilot-row"><div><b>${esc(l('More cores', 'Mais núcleos'))}</b>

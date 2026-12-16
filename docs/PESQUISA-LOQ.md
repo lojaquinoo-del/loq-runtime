@@ -155,3 +155,28 @@ Motor do larpcity/larp com 41 patches. Só leitura do código; nada foi copiado.
 | Descritores antigos apagados (41) | O nosso motor já faz |
 | Tabela de shaders com trava de leitura (10), espera de pipeline dividida (15) | O nosso usa trava única. Ganho pequeno: só 2 das 52 travadas longas da última partida esperaram pipeline |
 | 48% da placa para o cenário (34) | Só para 8 GB ou mais |
+
+### Port Gellhorn (luannzin, GPL-3.0), lido em 16/12/2026
+RX 7600 com Xeon. Tem diário com medições.
+
+| Ideia | Serve aqui? |
+|---|---|
+| `monitorx`/`mwaitx` trocados no lugar no primeiro uso | Aplicado. Processador Intel não tem essas instruções, e cada uma virava uma exceção do Windows. Lá: 24 mil por segundo, 41,9 para 40,8 ms por quadro |
+| Laços de `clzero` trocados | O nosso já faz |
+| Espera girando 50 µs (`LARP_WAIT_SPIN_US`) | Não aplicado. Gasta processador, que aqui já é o limite |
+| `LARP_OPT_FAST_BIND`, `FAST_STAND`, `FAST_VIEWS` | Miram o nosso maior custo (`in.bind`). Comparar depois de ver `bind.*` no raio-X |
+| Páginas repetidas unidas causaram contornos pontilhados em gente e árvores | Outra suspeita para H6 |
+
+### deVIant (GPL-3.0), lido em 16/12/2026
+Para placas GTX 10. Quase tudo contorna a falta de mesh shader, que a RTX 4050 tem.
+
+| Ideia | Serve aqui? |
+|---|---|
+| Sombras do sol nas faixas distantes sem os desenhos de malha | No teste automático (`shadows`). Lá: 974 a 1338 desenhos a menos por quadro e 3 ms. Custo: objetos distantes sem sombra |
+| FSR 3.1 e gerador de quadros próprio | Não. A placa tem DLSS e o gerador da NVIDIA |
+
+### LarpCity 1.3.1, visto em 16/12/2026
+Só o programa pronto, sem código. O repositório não abriu daqui. Nada foi copiado nem executado.
+O nosso motor vem da mesma base. As trocas de shader dele são 157 arquivos, contra 182 nossos, em
+outra versão: não são intercambiáveis. Opções citadas no programa e ausentes no nosso, a estudar se
+o código aparecer: `LARP_OPT_SKIP_UNTOUCHED_LISTS`, `LARP_OPT_COPY_BATCH`, `LARP_OPT_LIST_REUSE`, `LARP_COPY_MEMO`.
