@@ -1270,6 +1270,7 @@ fn autolab() {
     if fixed || auto.gave.is_some_and(|gave| gave != running) {
         auto.off = true;
         larp_gpu::list::translators(None);
+        larp_gpu::cardmem::lab_shadows(None);
         println!("autolab        off for this run, the player or the launch chose these options");
         return;
     }
@@ -1298,6 +1299,7 @@ fn autolab() {
     });
     auto.gave = Some(picks);
     larp_gpu::list::translators(arm.translators());
+    larp_gpu::cardmem::lab_shadows(arm.shadows());
 }
 
 /// Once a frame, before waiting changes are given ([`asking`]): measures the

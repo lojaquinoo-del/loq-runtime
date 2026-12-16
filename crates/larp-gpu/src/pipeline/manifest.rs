@@ -94,6 +94,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_AUTOPILOT",
     "LARP_XRAY",
     "LARP_AUTOLAB",
+    "LARP_MWAITX_PATCH",
     "LARP_COPY_TIGHT",
     "LARP_THIN_TRACE_MS",
     "LARP_PSO_BIND_TRACE_US",
