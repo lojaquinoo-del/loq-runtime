@@ -1,0 +1,20 @@
+{
+  "tag_name": "v2.4.0",
+  "draft": false,
+  "prerelease": false,
+  "name": "LOQ Runtime 2.4.0",
+  "body": "Laboratório, dois testes novos, os dois desligados:\n\nMais núcleos: usa 10 threads em vez de 6 para traduzir o jogo para a placa. Pode subir o FPS nas ruas cheias.\n\nÁrvores completas: mantém folhas e detalhes até mais longe, para limpar as árvores com pontinhos. Pode baixar o FPS.\n\nO motor é o mesmo da 2.3.0.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.4.0",
+  "assets": [
+    {
+      "name": "LOQ-Runtime-win64.zip",
+      "size": 22272168,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.4.0/LOQ-Runtime-win64.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 88,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.4.0/SHA256SUMS.txt"
+    }
+  ]
+}
