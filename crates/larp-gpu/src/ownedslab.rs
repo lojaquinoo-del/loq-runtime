@@ -184,6 +184,12 @@ static SHARED_COUNTS: Counts = Counts {
 static SLABS: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs { counts: &COUNTS, now: None });
 static SHARED: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs { counts: &SHARED_COUNTS, now: None });
 
+/// The bytes of copies alive in the card's shared heaps, and of the heaps
+/// they keep: the difference is memory that holds nothing.
+pub(crate) fn held() -> [u64; 2] {
+    [COUNTS.live.load(Relaxed), COUNTS.kept.load(Relaxed)]
+}
+
 /// Owned-copy slab placement defaults on (VGLALALA, vodka#1634).
 fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
