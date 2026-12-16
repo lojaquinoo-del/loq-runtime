@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor } from '../src/loq/profile.ts'
+import { History, percentages, runs, share } from '../src/loq/sensors.ts'
+
+const ok = value => ({ value, status: 'ok', source: 'x' })
+const none = { value: null, status: 'unsupported', source: 'x' }
+
+test('an unmeasured sensor never becomes zero or a percentage', () => {
+  assert.equal(share(none, ok(6)), null)
+  assert.equal(share(ok(3), none), null)
+  assert.equal(share(ok(3), ok(0)), null)
+  assert.equal(share(ok(3), ok(6)), 50)
+  const sample = { gpuUsage: none, vramUsed: none, vramTotal: none, cpuUsage: ok(0), ramUsed: ok(8), ramTotal: ok(16) }
+  assert.deepEqual(percentages(sample), { gpu: null, vram: null, cpu: 0, ram: 50 })
+})
+
+test('history keeps one minute and the line breaks where nothing was measured', () => {
+  const history = new History()
+  for (let s = 0; s <= 90; s++) history.push(s * 1000, s === 80 ? null : 50)
+  assert.equal(history.points[0].at, 30_000)
+  const lines = runs(history.points, 90_000, 300, 100)
+  assert.equal(lines.length, 2)
+  assert.deepEqual(lines[0][0], [0, 50])
+  assert.deepEqual(lines[1].at(-1), [300, 50])
+  // Leaving the page stops sampling. Coming back must not draw a bridge.
+  assert.equal(runs([{ at: 0, value: 1 }, { at: 30_000, value: 1 }], 30_000, 300, 100).length, 2)
+})
+
+const card = (gpu, gb, vendorId = 0x10de) => ({ gpu, vendorId, vramBytes: gb * 2 ** 30 })
+test('the profile follows the detected video memory and vendor', () => {
+  const loq = card('NVIDIA GeForce RTX 4050 Laptop GPU', 5.78)
+  assert.equal(tierFor(loq), 'low')
+  assert.deepEqual(profileFor(loq, 'balanced').launch, LOQ_PROFILE.launch)
+  for (const [key, value] of Object.entries(LOQ_PROFILE.settings)) assert.equal(profileFor(loq, 'balanced').settings[key], value)
+  assert.equal(tierFor(card('RTX 3070', 8)), 'mid')
+  assert.equal(profileFor(card('RTX 3070', 8), 'balanced').settings.texture_detail, 'default')
+  for (const hw of [undefined, card(null, 6), card('Intel UHD', 0.1, 0x8086), card('RTX 4090', 24)]) {
+    assert.equal(tierFor(hw), null)
+    assert.equal(profileFor(hw, 'lightest'), null)
+  }
+  const radeon = profileFor(card('Radeon RX 7600', 8, 0x1002), 'balanced').settings
+  assert.equal(radeon.upscaler, 'fsr')
+  assert.ok(!('reflex' in radeon))
+})
+
+test('going back to Light clears every engine setting of the lightest level', () => {
+  const loq = card('RTX 4050', 6)
+  const heavy = profileFor(loq, 'lightest'), light = profileFor(loq, 'balanced')
+  assert.deepEqual(Object.keys(heavy.settings).sort(), Object.keys(light.settings).sort())
+  assert.equal(light.settings.lighting_quality, 'default')
+  const undo = undoFor(profileChanges({ launch: { ...heavy.launch } }, key => heavy.settings[key], light))
+  assert.equal(undo.settings.lighting_quality, 'low')
+  assert.deepEqual(parseUndo(JSON.stringify(undo)), undo)
+})
+
+test('every profile value exists in the engine settings', () => {
+  const source = readFileSync(new URL('../../crates/larp-game/src/settings.rs', import.meta.url), 'utf8')
+  for (const [key, value] of Object.entries(profileFor(card('RTX 4050', 6), 'lightest').settings)) {
+    assert.ok(source.includes(`key: "${key}"`) || source.includes(`untested("${key}"`), key)
+    assert.ok(source.includes(`"${value}"`) || /^\d+%$/.test(value), key + ' ' + value)
+  }
+})
+
+test('undo restores exactly the values that the profile replaced', () => {
+  const config = { launch: { console: 'series-x', dlssInt8: 'off', resolution: 'default' } }
+  const values = { upscaler: 'dlss', draw_scale: '125%' }
+  const changes = profileChanges(config, key => values[key] ?? 'default')
+  assert.ok(!changes.some(c => c.key === 'upscaler' || c.key === 'dlssInt8'))
+  const undo = undoFor(changes)
+  assert.deepEqual(undo.launch, { console: 'series-x', resolution: 'default' })
+  assert.equal(undo.settings.draw_scale, '125%')
+  assert.equal(undo.settings.reflex, 'default')
+  assert.deepEqual(parseUndo(JSON.stringify(undo)), undo)
+  const applied = { launch: { ...config.launch, ...LOQ_PROFILE.launch } }
+  assert.deepEqual(profileChanges(applied, key => LOQ_PROFILE.settings[key]), [])
+})
+
+test('damaged or foreign undo data is ignored', () => {
+  for (const text of [null, '', '{', '{}', '{"launch":{},"settings":{}}', '{"launch":{"__proto__x":"1"},"settings":{}}',
+    '{"launch":{},"settings":{"reflex":1}}', '{"launch":{"mfgUnlocker":"C:/x.dll"},"settings":{}}']) assert.equal(parseUndo(text), null, text)
+})
+
+test('only the lightest memory setup replaces the red warning', () => {
+  const config = { launch: { ...LOQ_PROFILE.launch } }
+  const check = (changed = {}, launch = config) => isLightest(launch, key => ({ ...LOQ_PROFILE.settings, ...changed })[key] ?? 'default')
+  assert.ok(check())
+  for (const changed of [{ texture_detail: 'default' }, { texture_detail: '1 level down' }, { frame_generation: '2x' },
+    { ray_reconstruction: 'on' }, { neural_rendering: 'on' }, { frame_warp: 'on' }]) assert.ok(!check(changed), JSON.stringify(changed))
+  assert.ok(!check({}, { launch: { console: 'series-x' } }))
+})

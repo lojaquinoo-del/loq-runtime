@@ -1,0 +1,30 @@
+# LOQ Runtime: o que mudou em relação ao VODKA
+
+Versão modificada do launcher do VODKA 0.7.6 (commit 0f331e0), de skuza,
+em 15/12/2026. Código original: https://github.com/skuza-oss/vodka
+Licença: GPL-3.0-or-later, a mesma do original (arquivo LICENSE).
+
+O motor (`crates/`, `apps/`, `shaders/`) não foi alterado.
+
+| Parte | Arquivos |
+|---|---|
+| Leitura de sensores | `launcher/src-tauri/src/sensors.rs`, `platform/windows/sensors.rs` |
+| Painel | `launcher/src/pages/dashboard.ts`, `dashboard.css`, `launcher/src/loq/` |
+| Perfil automático por placa | `launcher/src/loq/profile.ts` |
+| Tema azul, marca e ícone | `theme.css`, `palette.ts`, `shell.ts`, `src-tauri/icons/` |
+| Atualizador aponta para lojaquinoo-del/loq-runtime | `src-tauri/src/updater.rs`, `updater/` |
+| Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
+
+## Regras do projeto
+
+- Toda leitura leva valor, estado e fonte. Sem leitura não há número.
+- Os sensores só leem. Nenhum pede administrador.
+- A NVML só é consultada com o Painel visível, para a GPU poder dormir.
+- `nvml.dll` é carregada somente da pasta System32.
+- O aviso de VRAM explica o que a estimativa do VODKA deixa de fora.
+- Nenhum perfil muda clock, voltagem ou potência. A escolha da placa no Windows só muda com confirmação.
+
+## Compilar no Windows
+
+Siga "Build from source" no README. Para o launcher: `pnpm install` e
+`pnpm tauri build` dentro de `launcher`.

@@ -1,0 +1,375 @@
+import { icons } from '../controls'
+import { applyPreset } from '../graphics-presets'
+import { setNotice } from '../feedback'
+import { getLanguage, t } from '../i18n'
+import { confirmAction } from '../confirm'
+import { parseUndo, profileChanges, profileFor, undoFor, type Change, type Level } from '../loq/profile'
+import {
+  History, WINDOW_SECONDS, percentages, runs,
+  type Machine, type Metric, type Reading, type Sample, type Status,
+} from '../loq/sensors'
+import { l } from '../loq/text'
+import { compactGpuName, el, formatChoiceLabel, settingValue } from '../render'
+import { state } from '../state'
+import { runSetupAction } from './system'
+import { esc } from '../ui'
+import type { Page } from '../views'
+import { invoke } from '@tauri-apps/api/core'
+import './dashboard.css'
+
+const INTERVAL = 1000
+const W = 300
+const H = 46
+const metrics: Metric[] = ['gpu', 'vram', 'cpu', 'ram']
+const history: Record<Metric, History> = { gpu: new History(), vram: new History(), cpu: new History(), ram: new History() }
+let machine: Machine | undefined
+let sample: Sample | undefined
+let failure = ''
+let running = false
+let hover: { metric: Metric; x: number } | undefined
+
+const num = (value: number, digits = 0) =>
+  value.toLocaleString(getLanguage(), { maximumFractionDigits: digits, minimumFractionDigits: digits })
+
+function reason(status: Status): string {
+  switch (status) {
+    case 'pending': return l('Measuring…', 'Medindo…')
+    case 'unsupported': return l('Not offered by this device', 'Não oferecido por este dispositivo')
+    case 'permission': return l('Access denied', 'Acesso negado')
+    case 'needsDriver': return l('Needs an extra driver', 'Exige um driver extra')
+    default: return l('Read failed', 'Falha na leitura')
+  }
+}
+
+function show(reading: Reading | undefined, format: (value: number) => string): string {
+  if (!reading) return `<span class="no-reading">${esc(failure ? reason('error') : reason('pending'))}</span>`
+  if (reading.value == null) return `<span class="no-reading">${esc(reason(reading.status))}</span>`
+  return `<bdi title="${esc(l('Source', 'Fonte') + ': ' + reading.source)}">${esc(format(reading.value))}</bdi>`
+}
+
+const ghz = (mhz: number) => num(mhz / 1000, 2) + ' GHz'
+const gib = (value: number) => num(value / 2 ** 30, 1) + ' GB'
+const pair = (used?: Reading, total?: Reading) =>
+  used?.value != null && total?.value != null
+    ? show({ ...used, value: used.value }, value => `${gib(value).replace(' GB', '')} / ${gib(total.value!)}`)
+    : show(used, gib)
+
+function rows(metric: Metric): [string, string][] {
+  const s = sample
+  switch (metric) {
+    case 'gpu': return [
+      [l('Temperature', 'Temperatura'), show(s?.gpuTemperature, v => num(v) + ' °C')],
+      [l('Core clock', 'Clock do núcleo'), show(s?.gpuMhz, v => num(v) + ' MHz')],
+      [l('Power draw', 'Consumo'), s?.gpuWatts.value != null && s.gpuWattsLimit.value != null
+        ? show(s.gpuWatts, v => `${num(v)} / ${num(s.gpuWattsLimit.value!)} W`) : show(s?.gpuWatts, v => num(v, 1) + ' W')],
+    ]
+    case 'vram': return [
+      [l('In use', 'Em uso'), pair(s?.vramUsed, s?.vramTotal)],
+      [l('Memory clock', 'Clock da memória'), show(s?.gpuMemoryMhz, v => num(v) + ' MHz')],
+    ]
+    case 'cpu': return [
+      [l('Average frequency', 'Frequência média'), show(s?.cpuMhz, ghz)],
+      [l('Temperature', 'Temperatura'), show(s?.cpuTemperature, v => num(v) + ' °C')],
+    ]
+    case 'ram': return [
+      [l('In use', 'Em uso'), pair(s?.ramUsed, s?.ramTotal)],
+      [l('Committed (with pagefile)', 'Confirmada (com paginação)'), pair(s?.commitUsed, s?.commitLimit)],
+    ]
+  }
+}
+
+const titles = (): Record<Metric, string> => ({
+  gpu: l('GPU', 'Placa de vídeo'),
+  vram: l('Video memory', 'Memória de vídeo'),
+  cpu: l('CPU', 'Processador'),
+  ram: l('RAM', 'Memória RAM'),
+})
+
+function chart(metric: Metric): string {
+  const points = history[metric].points
+  const now = points.at(-1)?.at ?? 0
+  const lines = runs(points, now, W, H)
+  const path = (run: [number, number][]) => run.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('')
+  let mark = ''
+  let tip = ''
+  if (hover?.metric === metric) {
+    const at = now - (1 - hover.x) * WINDOW_SECONDS * 1000
+    const near = points.filter(p => p.value != null && Math.abs(p.at - at) < 2000)
+      .sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0]
+    if (near) {
+      const x = W * (1 - (now - near.at) / (WINDOW_SECONDS * 1000))
+      const ago = Math.round((now - near.at) / 1000)
+      mark = `<path class="cross" d="M${x.toFixed(1)} 0V${H}"/>`
+      tip = `<span class="chart-tip" style="left:${Math.min(84, Math.max(16, 100 * x / W)).toFixed(1)}%">${num(near.value!)}% · ${
+        ago ? esc(l(`${ago} s ago`, `há ${ago} s`)) : esc(l('now', 'agora'))}</span>`
+    }
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <path class="grid" d="M0 ${H / 2}H${W}M0 ${H - 0.5}H${W}"/>
+      ${lines.filter(run => run.length > 1).map(run => `<path class="area" d="${path(run)}L${run.at(-1)![0].toFixed(1)} ${H}L${run[0][0].toFixed(1)} ${H}Z"/><path class="line" d="${path(run)}"/>`).join('')}
+      ${mark}</svg>${tip}`
+}
+
+function headline(metric: Metric): string {
+  const value = sample ? percentages(sample)[metric] : null
+  return value == null ? '<span class="no-value">—</span>' : `${num(value)}<small>%</small>`
+}
+
+function tile(metric: Metric): string {
+  return `<section class="meter" aria-labelledby="meter-${metric}">
+    <div class="meter-head"><h2 id="meter-${metric}">${esc(titles()[metric])}</h2>
+      <strong id="value-${metric}">${headline(metric)}</strong></div>
+    <div class="meter-chart" data-chart="${metric}" id="chart-${metric}">${chart(metric)}</div>
+    <div class="meter-axis" aria-hidden="true"><span>60 s</span><span>${esc(l('now', 'agora'))}</span></div>
+    <dl id="rows-${metric}">${renderRows(metric)}</dl>
+  </section>`
+}
+
+function renderRows(metric: Metric): string {
+  return rows(metric).map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')
+}
+
+function coreText(): string {
+  const fast = machine?.performanceCores
+  const slow = machine?.efficiencyCores
+  if (!fast) return ''
+  return slow ? l(`${fast} performance + ${slow} efficiency cores`, `${fast} núcleos de desempenho + ${slow} de eficiência`)
+    : l(`${fast} cores`, `${fast} núcleos`)
+}
+
+function facts(): string {
+  const hw = state.hardware
+  const unknown = state.hardwarePending ? t('Detecting…') : t('Not reported')
+  const driver = state.setupChecks.find(check => check.id === 'driver')?.detail.match(/^Version (\d+(?:\.\d+)*)\.(?: |$)/)?.[1]
+  const cpu = machine?.cpu?.replace(/\((R|TM)\)/g, '').replace(/^\d+th Gen /, '')
+  const power = sample?.onBattery
+  const items: [string, string, string][] = [
+    [l('Computer', 'Computador'), machine?.model ?? (machine ? t('Not reported') : t('Detecting…')), hw?.os ?? ''],
+    [l('CPU', 'Processador'), cpu ?? (machine ? t('Not reported') : t('Detecting…')), coreText()],
+    [l('GPU', 'Placa de vídeo'), hw?.gpu ? compactGpuName(hw.gpu) : unknown, driver ? 'Driver ' + driver : ''],
+    [l('Power', 'Energia'), power == null ? t('Not reported') : power ? l('On battery', 'Na bateria') : l('Plugged in', 'Na tomada'),
+      power ? l('Games run slower on battery', 'Jogos rendem menos na bateria') : ''],
+  ]
+  return items.map(([label, value, note]) => `<div><dt>${esc(label)}</dt><dd><bdi>${esc(value)}</bdi>${
+    note ? `<small>${esc(note)}</small>` : ''}</dd></div>`).join('')
+}
+
+// ------------------------------------------------------------ LOQ profile
+
+// Kept per computer. Losing it only removes the shortcut back.
+const undoKey = 'loq.profileUndo'
+let undoText: string | null | undefined
+function storedUndo(): string | null {
+  if (undoText === undefined) {
+    try { undoText = localStorage.getItem(undoKey) } catch { undoText = null }
+  }
+  return undoText
+}
+function storeUndo(text: string | null): void {
+  undoText = text
+  try {
+    if (text) localStorage.setItem(undoKey, text)
+    else localStorage.removeItem(undoKey)
+  } catch { /* session only */ }
+}
+
+function changeLabel({ key }: Change): string {
+  if (key === 'console') return t('Console profile')
+  if (key === 'dlssInt8') return 'DLSS INT8'
+  return t(state.definitions.get(key)?.label ?? key)
+}
+function choice(value: string): string {
+  return value === 'series-s' ? 'Series S' : value === 'series-x' ? 'Series X' : formatChoiceLabel(value)
+}
+
+const levelKey = 'loq.level'
+let level: Level = 'balanced'
+try { if (localStorage.getItem(levelKey) === 'lightest') level = 'lightest' } catch { /* session only */ }
+
+/** Windows decides which card runs vodka.exe. Only offered when it is undecided. */
+function wrongGpu(): boolean {
+  return state.setupChecks.some(check => check.id === 'gpupref' && check.status === 'warn' && !!check.fix)
+}
+
+function profileCard(): string {
+  const gpu = compactGpuName(state.hardware?.gpu)
+  const vram = state.hardware?.vramBytes ? ` · ${Math.round(state.hardware.vramBytes / 2 ** 30)} GB` : ''
+  const title = l('Automatic profile', 'Perfil automático')
+  const wrap = (body: string, actions = '') => `<div class="profile-head"><div><h2 id="profile-title">${esc(title)}</h2>
+    ${state.hardware?.gpu ? `<p class="profile-gpu"><bdi>${esc(gpu + vram)}</bdi></p>` : ''}</div><div class="profile-actions">${actions}</div></div>${body}`
+  const note = (text: string) => `<p class="profile-note">${esc(text)}</p>`
+  if (state.hardwarePending || !state.settingsLoaded) {
+    return wrap(note(state.hardwarePending ? t('Detecting…')
+      : l('Waiting for the game settings file.', 'Aguardando o arquivo de ajustes do jogo.')))
+  }
+  const profile = profileFor(state.hardware, level)
+  if (!profile) {
+    return wrap(note(l('This card does not need a lighter profile, or its video memory could not be read.',
+      'Esta placa não precisa de um perfil mais leve, ou não foi possível ler a memória de vídeo dela.')))
+  }
+  const option = (id: Level, label: string) =>
+    `<button type="button" class="seg-btn" role="radio" id="level-${id}" data-loq-level="${id}" aria-checked="${level === id}">${esc(label)}</button>`
+  const levels = `<div class="segmented profile-levels" role="radiogroup" aria-label="${esc(l('Profile level', 'Nível do perfil'))}">
+    ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}</div>`
+  const about = level === 'balanced'
+    ? l('Start here. Full HD output, 30 FPS limit and less load on the card and the CPU.',
+      'Comece por este. Imagem em Full HD, limite de 30 FPS e menos carga na placa e no processador.')
+    : l('Use it if Light still drops. 720p output and low shadows, light and water. VODKA marks some of these settings as untested: go back to Light if the picture looks wrong.',
+      'Use se o Leve ainda cair. Imagem em 720p e sombras, luz e água no mínimo. O VODKA marca parte destes ajustes como não testada: volte para o Leve se a imagem ficar estranha.')
+  const changes = profileChanges(state.config, settingValue, profile)
+  const fixGpu = wrongGpu()
+  const undo = parseUndo(storedUndo())
+  const undoButton = undo ? `<button type="button" class="btn sm" data-loq="undo">${icons.revert}<span>${esc(t('Undo'))}</span></button>` : ''
+  if (!changes.length && !fixGpu) {
+    return wrap(levels + note(l('Active. All settings match this level.', 'Ativo. Todos os ajustes estão iguais aos deste nível.')), undoButton)
+  }
+  const gpuRow = fixGpu ? `<tr><th scope="row">${esc(l('Card that runs the game', 'Placa que roda o jogo'))}</th><td>${
+    esc(l('Windows decides', 'O Windows decide'))}</td><td>${esc(l('High performance', 'Alto desempenho'))}</td></tr>` : ''
+  return wrap(`${levels}${note(about)}
+    <table class="profile-table"><thead><tr><th scope="col">${esc(l('Setting', 'Ajuste'))}</th><th scope="col">${esc(l('Now', 'Agora'))}</th><th scope="col">${esc(l('Profile', 'Perfil'))}</th></tr></thead>
+    <tbody>${gpuRow}${changes.map(change => `<tr><th scope="row">${esc(changeLabel(change))}</th><td>${esc(choice(change.from))}</td><td>${esc(choice(change.to))}</td></tr>`).join('')}</tbody></table>`,
+  `${undoButton}<button type="button" class="btn sm primary" data-loq="apply"${state.setupBusy ? ' disabled' : ''}>${esc(l('Apply profile', 'Aplicar perfil'))}</button>`)
+}
+
+async function applyProfile(): Promise<void> {
+  const chosen = level
+  const profile = profileFor(state.hardware, chosen)
+  if (!profile || state.setupBusy || state.updateInstalling) return
+  const changes = profileChanges(state.config, settingValue, profile)
+  const fixGpu = wrongGpu()
+  if (!changes.length && !fixGpu) return
+  const confirmed = await confirmAction(
+    l('Apply the profile?', 'Aplicar o perfil?'),
+    `${changes.length ? `<p>${esc(l(`${changes.length} game settings will change the next time you play. Your current values are kept so you can undo.`,
+      `${changes.length} ajustes do jogo vão mudar na próxima vez que você jogar. Os valores atuais ficam guardados para você desfazer.`))}</p>` : ''}
+    ${fixGpu ? `<p>${esc(l('Windows will also be set to run the game on the high performance card. Undo does not change this back: use Windows graphics settings.',
+      'O Windows também passará a rodar o jogo na placa de alto desempenho. O botão Desfazer não volta esta parte: isso fica nas configurações de elementos gráficos do Windows.'))}</p>` : ''}`,
+    l('Apply profile', 'Aplicar perfil'))
+  if (!confirmed) return
+  // The dialog waits. Compare again with what is saved now.
+  const current = profileChanges(state.config, settingValue, profile)
+  if (current.length) {
+    // Applying twice keeps the oldest values: those are the player's own.
+    const next = undoFor(current)
+    const earlier = parseUndo(storedUndo())
+    storeUndo(JSON.stringify({
+      launch: { ...next.launch, ...earlier?.launch }, settings: { ...next.settings, ...earlier?.settings },
+    }))
+    applyPreset(profile, l('Profile', 'Perfil'))
+  }
+  if (fixGpu) await runSetupAction('setup-fix', { dataset: { fix: 'gpupref' } })
+  if (fixGpu && wrongGpu()) return // the setup action already reported why
+  setNotice(l('Profile applied.', 'Perfil aplicado.'))
+  drawProfile()
+}
+
+function undoProfile(): void {
+  const undo = parseUndo(storedUndo())
+  if (!undo) return
+  storeUndo(null)
+  applyPreset(undo, l('Previous settings', 'Ajustes anteriores'))
+  setNotice(l('Previous settings restored.', 'Ajustes anteriores restaurados.'))
+  drawProfile()
+}
+
+// ---------------------------------------------------------------- drawing
+
+const drawn = new Map<string, string>()
+function draw(id: string, html: string): void {
+  const node = el(id)
+  if (!node || drawn.get(id) === html) return
+  node.innerHTML = html
+  drawn.set(id, html)
+}
+
+function drawProfile(): void { draw('loq-profile', profileCard()) }
+
+function drawLive(): void {
+  draw('machine-facts', facts())
+  for (const metric of metrics) {
+    draw('value-' + metric, headline(metric))
+    draw('chart-' + metric, chart(metric))
+    draw('rows-' + metric, renderRows(metric))
+  }
+  const error = el('sensor-error')
+  if (error) {
+    error.hidden = !failure
+    error.textContent = failure
+  }
+}
+
+const visible = () => state.tab === 'Dashboard' && !document.hidden
+
+async function poll(): Promise<void> {
+  if (running) return
+  running = true
+  try {
+    machine ??= await invoke<Machine>('machine_info')
+    while (visible()) {
+      const started = performance.now()
+      sample = await invoke<Sample>('hardware_sample')
+      failure = ''
+      const now = Date.now()
+      const values = percentages(sample)
+      for (const metric of metrics) history[metric].push(now, values[metric])
+      if (visible()) drawLive()
+      await new Promise(resolve => window.setTimeout(resolve, Math.max(100, INTERVAL - (performance.now() - started))))
+    }
+  } catch (error) {
+    // Never keep the last numbers on screen as if they were current.
+    sample = undefined
+    failure = l('Hardware monitoring stopped: ', 'O monitoramento parou: ') + String(error)
+    drawLive()
+  } finally {
+    running = false
+  }
+}
+
+document.addEventListener('visibilitychange', () => { if (visible()) void poll() })
+
+export const dashboardPage: Page = {
+  render: () => `<div class="dashboard">
+    <dl class="machine" id="machine-facts">${facts()}</dl>
+    <p class="sensor-error" id="sensor-error" role="alert"${failure ? '' : ' hidden'}>${esc(failure)}</p>
+    <div class="meters">${metrics.map(tile).join('')}</div>
+    <section class="profile" id="loq-profile" aria-labelledby="profile-title">${profileCard()}</section>
+  </div>`,
+  mounted() {
+    drawn.clear()
+    for (const node of document.querySelectorAll<HTMLElement>('[data-chart]')) {
+      const metric = node.dataset.chart as Metric
+      node.onpointermove = event => {
+        const box = node.getBoundingClientRect()
+        hover = { metric, x: (event.clientX - box.left) / box.width }
+        draw(node.id, chart(metric))
+      }
+      node.onpointerleave = () => {
+        hover = undefined
+        draw(node.id, chart(metric))
+      }
+    }
+    el('loq-profile')!.onclick = event => {
+      const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq
+      if (action === 'apply') void applyProfile()
+      else if (action === 'undo') undoProfile()
+      const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel
+      if (picked === 'balanced' || picked === 'lightest') {
+        level = picked
+        try { localStorage.setItem(levelKey, picked) } catch { /* session only */ }
+        drawProfile()
+        el('level-' + picked)?.focus()
+      }
+    }
+    void poll()
+  },
+  update() {
+    drawProfile()
+    draw('machine-facts', facts())
+  },
+}
+
+export function dashboardSubtitle(): string {
+  return l('Live readings from this computer. Nothing here changes your hardware.',
+    'Leituras ao vivo deste computador. Nada aqui altera o seu hardware.')
+}
+
