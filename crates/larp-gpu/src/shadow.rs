@@ -2499,7 +2499,12 @@ impl Shadow {
         });
         let buffer = match pooled {
             Some(buffer) => buffer,
-            None => host()?.owned_title_buffer(size, None)?,
+            None => {
+                let started = std::time::Instant::now();
+                let buffer = host()?.owned_title_buffer(size, None)?;
+                crate::ownedslab::own_made(started.elapsed());
+                buffer
+            }
         };
         crate::host::name(&buffer, || format!("title memory {start:#x}+{len:#x}, the GPU's"));
         // SAFETY: a live buffer.
