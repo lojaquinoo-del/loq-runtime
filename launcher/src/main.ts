@@ -440,6 +440,11 @@ async function refreshSetup(): Promise<void> {
 function handleProcessStatus(payload: DiagnosticStatus): void {
   const wasActive = !!state.process?.active
   state.process = payload
+  // The launch may install Direct3D by itself. Its next status ends that step.
+  if (state.runtimeProgress && !state.runtimeBusy) {
+    state.runtimeProgress = undefined
+    void refreshRuntimes(false)
+  }
   if (state.tab === 'Mods' && wasActive !== state.process.active) renderPane()
   if (state.process.active && !wasActive) {
     resetLiveMetrics(state.process.kind)

@@ -760,6 +760,29 @@ fn install_one(
     commit(&dir, staged)
 }
 
+/// A DLL the engine cannot start without that is absent or is not the pinned
+/// build. License files do not count: they must never hold back the game.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Required {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub missing: bool,
+}
+
+/// `vodka.exe` asks Windows for the Direct3D runtime in the `D3D12` folder. Without it
+/// no device is made and the game stops with 0x887E0003.
+pub(crate) fn required(root: &Path) -> Option<Required> {
+    let package = lookup("agility").ok()?;
+    let current = status(root, package);
+    let dll = |names: &[&str]| names.iter().any(|name| name.ends_with(".dll"));
+    let missing = dll(&current.missing);
+    (missing || dll(&current.mismatched)).then_some(Required {
+        id: package.id,
+        title: package.title,
+        missing,
+    })
+}
+
 fn bulk_packages() -> impl Iterator<Item = &'static Package> {
     PACKAGES
         .iter()
@@ -847,6 +870,20 @@ mod tests {
         assert_eq!(transfer_problem(&Error::other("DNS error for private-host")), "DNS lookup failed.");
         assert_eq!(transfer_problem(&Error::from(ErrorKind::TimedOut)), "Connection timed out.");
         assert_eq!(transfer_problem(&Error::other("transport details")), "Network request failed.");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_engine_requires_the_direct3d_dll_but_not_its_license() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(required(temp.path()).unwrap().missing);
+        fs::create_dir(temp.path().join("D3D12")).unwrap();
+        // The license alone does not make the runtime usable.
+        fs::write(temp.path().join("D3D12/LICENSE.txt"), b"x").unwrap();
+        assert!(required(temp.path()).unwrap().missing);
+        fs::write(temp.path().join("D3D12/D3D12Core.dll"), b"damaged").unwrap();
+        let damaged = required(temp.path()).unwrap();
+        assert_eq!((damaged.id, damaged.missing), ("agility", false));
     }
 
     #[test]

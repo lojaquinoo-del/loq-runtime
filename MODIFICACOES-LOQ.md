@@ -14,6 +14,7 @@ O motor (`crates/`, `apps/`, `shaders/`) não foi alterado.
 | Capa do jogo, lida da pasta do usuário | `launcher/src-tauri/src/game_art.rs`, `launcher/src/pages/game-cover.ts` |
 | Tema azul, marca e ícone | `theme.css`, `palette.ts`, `shell.ts`, `src-tauri/icons/` |
 | Atualizador lê o branch `atualizacoes` deste repositório | `src-tauri/src/updater.rs`, `updater/`, `scripts/publicar-atualizacao.py` |
+| Instalação automática do Direct3D 12 Agility SDK ao iniciar | `launcher/src-tauri/src/process/runner.rs`, `runtimes.rs` |
 | Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
 
 ## Regras do projeto

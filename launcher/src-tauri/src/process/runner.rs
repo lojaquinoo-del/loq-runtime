@@ -150,7 +150,9 @@ impl Runner {
                 kind.label(),
                 config.paths.larp_exe.display()
             ));
-            let result = runner.run(&ctx, first, &config, &root, nvidia, &mut output);
+            let result = runner
+                .ensure_direct3d(kind, &root, &mut output)
+                .and_then(|_| runner.run(&ctx, first, &config, &root, nvidia, &mut output));
             if kind == Kind::Play
                 && config.launch.auto_minimize
                 && let Some(window) = output.app.get_webview_window("main")
@@ -244,6 +246,34 @@ impl Runner {
                 let _ = output.app.emit("process-status", status);
             });
         });
+        Ok(())
+    }
+
+    /// Installs the Direct3D runtime the engine loads from its own folder.
+    /// The release ZIP does not carry it, so a new installation starts without
+    /// it. The caller already holds the installation lock.
+    fn ensure_direct3d(&self, kind: Kind, root: &Path, output: &mut Output) -> Result<()> {
+        if kind == Kind::Profile {
+            return Ok(());
+        }
+        let Some(needed) = crate::runtimes::required(root) else {
+            return Ok(());
+        };
+        output.note(format!(
+            "{} is {}. Installing it from Microsoft before starting.",
+            needed.title,
+            if needed.missing { "missing" } else { "damaged or a different version" },
+        ));
+        output.message(format!("Downloading {}", needed.title));
+        if let Err(error) = crate::runtimes::install(&output.app, root, Some(needed.id)) {
+            // A file that is present may still work. A missing one never does.
+            if needed.missing {
+                return Err(error);
+            }
+            output.note(format!("{error:#}"));
+        }
+        self.check_cancelled()?;
+        output.message(format!("Starting {}", kind.label()));
         Ok(())
     }
 
