@@ -44,6 +44,28 @@ base, então a comparação é feita por faixa de objetos desenhados:
   continua aberta: não houve partida com a arrumação pausada.
 - O FPS médio da 2.1.0 contava os 12 minutos no menu. Corrigido na 2.2.0.
 
+## Partida de 16/12/2026, 05:29 (2.2.0, imagem nítida, com cidade)
+
+14 min no mundo. FPS médio de 22,9. Memória de vídeo: até 5082 MB antes da cidade,
+5707 MB nela. 17 travadas longas.
+
+| Objetos por quadro | 2.1.0 (FPS) | 2.2.0 nítida (FPS) |
+|---|---|---|
+| 2000 a 3500 | 29,1 | 24,3 |
+| 3500 a 5000 | 26,1 | 22,3 |
+| 5000 a 6500 | 23,5 | 22,5 |
+
+- H5: de perto, as folhas saem limpas. As árvores distantes continuam com uma grade
+  regular de pontos. Resolução não é a causa dela. Custa FPS: fica desligada.
+- H2 confirmada: 425 MB vivos em 912 MB de blocos. O teto do motor é o dobro do
+  vivo mais 64 MB (914), então ele chegou ao teto, com 487 MB parados. A partir
+  daí cada cópia ganha um buffer próprio, uma chamada ao sistema.
+- H4: as threads de tradução somam cerca de 180 ms de trabalho por quadro e são o
+  maior custo. O próximo motor separa esse tempo por tipo de chamada.
+- H6 (nova): a grade é a transição de detalhe das árvores, puxada para perto pela
+  distância de visão em 20% ou 30%. Teste: mudar a distância no F10, no mesmo lugar.
+- O piloto ficou no nível mais leve quase a partida toda: já não tinha o que aliviar.
+
 ## Hipóteses
 
 ### H1. A arrumação de texturas custa FPS e causa travadas (em teste, 2.1.0)
