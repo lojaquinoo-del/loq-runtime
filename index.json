@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v1.8.0",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 1.8.0",
+    "body": "Novo perfil Cidade, para as quedas de FPS nas ruas cheias: mesma imagem e textura do Mais leve, com menos pessoas e carros para aliviar o processador. Para ativar, escolha Cidade no Painel e clique em Aplicar perfil.\n\nÚltima partida: ao fechar o jogo, o Painel mostra FPS médio, pior trecho, memória de vídeo e o que segurou o desempenho. O botão Copiar relatório copia tudo.\n\nMáximo desempenho automático: na tomada, o programa liga o modo de melhor desempenho do Windows enquanto o jogo está aberto e volta como estava ao fechar.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v1.8.0",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 22208405,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.8.0/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.8.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v1.7.0",
     "draft": false,
     "prerelease": false,
