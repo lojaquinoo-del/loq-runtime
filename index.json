@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.1.0",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.1.0",
+    "body": "Laboratório no Painel: cada partida de 3 minutos ou mais fica guardada para comparar FPS, pior trecho, travadas longas, memória de vídeo e gargalo.\n\nPrimeiro teste: pausar a arrumação de texturas, que muda texturas de lugar na memória de vídeo para abrir espaço. Ela vem ligada, como antes. Faça o mesmo trajeto uma vez de cada jeito.\n\nO relatório ganhou gargalo, travadas longas, objetos por quadro e texturas mudadas de lugar. O motor é o mesmo da 2.0.0.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.1.0",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 22244294,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.1.0/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.1.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.0.0",
     "draft": false,
     "prerelease": false,
