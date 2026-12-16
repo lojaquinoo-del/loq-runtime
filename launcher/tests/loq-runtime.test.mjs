@@ -64,12 +64,12 @@ test('every profile value exists in the engine settings', () => {
 })
 
 test('undo restores exactly the values that the profile replaced', () => {
-  const config = { launch: { console: 'series-x', dlssInt8: 'off', resolution: 'default' } }
+  const config = { launch: { console: 'series-x', dlssInt8: 'off', resolution: 'default', streamBudget: null } }
   const values = { upscaler: 'dlss', draw_scale: '125%' }
   const changes = profileChanges(config, key => values[key] ?? 'default')
   assert.ok(!changes.some(c => c.key === 'upscaler' || c.key === 'dlssInt8'))
   const undo = undoFor(changes)
-  assert.deepEqual(undo.launch, { console: 'series-x', resolution: 'default' })
+  assert.deepEqual(undo.launch, { console: 'series-x', resolution: 'default', streamBudget: null })
   assert.equal(undo.settings.draw_scale, '125%')
   assert.equal(undo.settings.reflex, 'default')
   assert.deepEqual(parseUndo(JSON.stringify(undo)), undo)

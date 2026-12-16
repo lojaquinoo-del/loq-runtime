@@ -1,8 +1,8 @@
 import type { Config, Hardware, LaunchOptions, Values } from '../types'
 
-type LaunchKey = 'console' | 'dlssInt8' | 'resolution'
+type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget'
 export interface Edit { launch: Partial<Pick<LaunchOptions, LaunchKey>>; settings: Values }
-export interface Change { key: string; kind: 'launch' | 'setting'; from: string; to: string }
+export interface Change { key: string; kind: 'launch' | 'setting'; from: string | number | null; to: string | number | null }
 
 export type Level = 'balanced' | 'lightest'
 export type Tier = 'low' | 'mid'
@@ -25,6 +25,10 @@ const ENGINE_LOW: Values = {
 // Coming back from the lightest level must also undo its engine settings.
 const ENGINE_DEFAULT = Object.fromEntries(Object.keys(ENGINE_LOW).map(key => [key, 'default']))
 
+// streamBudget is the engine's target for streamed textures and geometry, in MB.
+// Left alone it takes a third of the card's budget: about 1740 MB on 6 GB.
+const LIGHTEST_STREAM = 1000
+
 /**
  * Cards under 7 GB, starting with the LOQ 15IAX9E (RTX 4050 Laptop, 6 GB).
  * Every value lowers video memory, GPU or CPU load. Nothing touches clocks,
@@ -32,7 +36,7 @@ const ENGINE_DEFAULT = Object.fromEntries(Object.keys(ENGINE_LOW).map(key => [ke
  * because the game's indoor lighting depends on it.
  */
 export const LOQ_PROFILE: Edit = {
-  launch: { console: 'series-s', dlssInt8: 'off', resolution: '1920x1080' },
+  launch: { console: 'series-s', dlssInt8: 'off', resolution: '1920x1080', streamBudget: 1280 },
   settings: {
     texture_detail: '2 levels down', // VODKA's own advice for cards under 7 GB
     upscaler: 'dlss',
@@ -71,7 +75,8 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
   }
   if (level === 'lightest') Object.assign(settings, ENGINE_LOW, { draw_scale: '50%', crowd_density: '40%', traffic_density: '40%' })
   else Object.assign(settings, ENGINE_DEFAULT)
-  return { launch: { ...LOQ_PROFILE.launch, ...(level === 'lightest' ? { resolution: '1280x720' } : {}) },
+  return { launch: { ...LOQ_PROFILE.launch, ...(level === 'lightest' ? { resolution: '1280x720' } : {}),
+    streamBudget: tier === 'mid' ? null : level === 'lightest' ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget },
     settings: level === 'lightest' ? { ...settings, upscaler_mode: 'quality' } : settings }
 }
 
@@ -91,8 +96,8 @@ export function isLightest(config: Config, value: (key: string) => string): bool
 export function profileChanges(config: Config, value: (key: string) => string, profile: Edit = LOQ_PROFILE): Change[] {
   const changes: Change[] = []
   for (const [key, to] of Object.entries(profile.launch)) {
-    const from = String(config.launch[key as LaunchKey])
-    if (from !== to) changes.push({ key, kind: 'launch', from, to: String(to) })
+    const from = config.launch[key as LaunchKey]
+    if (from !== to) changes.push({ key, kind: 'launch', from, to })
   }
   for (const [key, to] of Object.entries(profile.settings)) {
     const from = value(key)
@@ -105,8 +110,8 @@ export function profileChanges(config: Config, value: (key: string) => string, p
 export function undoFor(changes: Change[]): Edit {
   const edit: Edit = { launch: {}, settings: {} }
   for (const { key, kind, from } of changes) {
-    if (kind === 'launch') edit.launch[key as LaunchKey] = from
-    else edit.settings[key] = from
+    if (kind === 'launch') Object.assign(edit.launch, { [key]: from })
+    else edit.settings[key] = String(from)
   }
   return edit
 }
@@ -116,7 +121,7 @@ export function parseUndo(text: string | null, profile = KNOWN): Edit | null {
   try {
     const edit = JSON.parse(text ?? '') as Edit
     const valid = (part: unknown, allowed: object) => !!part && typeof part === 'object' &&
-      Object.entries(part).every(([key, value]) => Object.hasOwn(allowed, key) && typeof value === 'string')
+      Object.entries(part).every(([key, value]) => Object.hasOwn(allowed, key) && (key === 'streamBudget' ? value === null || (Number.isInteger(value) && Number(value) > 0) : typeof value === 'string'))
     if (!valid(edit?.launch, profile.launch) || !valid(edit?.settings, profile.settings)) return null
     return Object.keys(edit.launch).length + Object.keys(edit.settings).length ? edit : null
   } catch {

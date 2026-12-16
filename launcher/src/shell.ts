@@ -9,7 +9,7 @@ import { flashCopied, renderNotice, setNotice, updateSyncPill } from './feedback
 import { setLanguage, t } from './i18n'
 import { updateCrashCard } from './pages/crash-card'
 import { refreshBindings } from './pages/keybinds'
-import { dashboardPage, dashboardSubtitle } from './pages/dashboard'
+import { applyProfile, dashboardPage, dashboardSubtitle } from './pages/dashboard'
 import { l } from './loq/text'
 import { logsPage, renderLogActions, runLogAction } from './pages/logs'
 import { modsPage, refreshMods, runModAction } from './pages/mods'
@@ -642,6 +642,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'previous-versions':
       await showPreviousVersions()
+      break
+    case 'apply-profile':
+      await applyProfile()
       break
     case 'about':
       showAbout()

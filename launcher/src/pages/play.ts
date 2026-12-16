@@ -27,13 +27,16 @@ import { state } from '../state'
 import { type LogLine, type ProcessKind } from '../types'
 import { esc } from '../ui'
 import { type Page, views } from '../views'
-import { renderFitHint } from '../vram-fit'
+import { ingestVramUse, renderFitHint, startVramMeasure } from '../vram-fit'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
 import { updateGameCover } from './game-cover'
 
 function resetLiveMetrics(kind: ProcessKind): void {
   state.telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
-  if (kind === 'play') state.shaderResult = undefined
+  if (kind === 'play') {
+    state.shaderResult = undefined
+    startVramMeasure()
+  }
   if (kind === 'shaders') {
     state.shaderStats = new ShaderStats()
     state.shaderResult = undefined
@@ -44,6 +47,7 @@ function ingestLogMetrics(line: LogLine): void {
   const text = line.text
   if (state.process?.active && state.process.kind === 'play') {
     updateFrameMetrics(state.telemetry, text)
+    ingestVramUse(text)
   }
   if (state.process?.active && state.process.kind === 'shaders' && state.shaderStats.ingest(text)) updateShaderDrawer()
 }

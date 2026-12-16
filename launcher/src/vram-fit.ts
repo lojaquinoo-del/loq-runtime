@@ -2,7 +2,9 @@ import { evaluateConfigFit, fitSignature, trimEdits, type ConfigFit } from './bu
 import { icons } from './controls'
 import { applyPreset } from './graphics-presets'
 import { getLanguage } from './i18n'
-import { isLightest, tierFor } from './loq/profile'
+import { isLightest, profileChanges, profileFor } from './loq/profile'
+import { addSample, measuredVerdict, parseVramUse, withStreamLimit, type Measured } from './loq/vram'
+import { storedLevel } from './loq/level'
 import { l } from './loq/text'
 import { settingValue, tx } from './render'
 import { esc } from './ui'
@@ -40,7 +42,52 @@ export function currentFit(): ConfigFit {
     if (dismissed && dismissed !== key) rememberDismissal(null)
     if (lastTrim && (lastTrim.signature !== key || lastTrim.dataDir !== state.config.paths.dataDir)) lastTrim = undefined
   }
-  return evaluateConfigFit(hardware, state.config, fitValues())
+  return withStreamLimit(evaluateConfigFit(hardware, state.config, fitValues()), state.config.launch.streamBudget ?? null)
+}
+
+// What the engine itself measured in the last game, with these same settings.
+const measuredKey = 'loq.vramMeasured'
+let measured: Measured | null = null
+try { measured = JSON.parse(localStorage.getItem(measuredKey) ?? 'null') } catch { /* session only */ }
+let playing = ''
+
+function measureSignature(): string {
+  return signature() + '|' + (state.config.launch.streamBudget ?? '') + '|' + settingValue('texture_detail')
+}
+
+/** Settings changed during play only count for the next one. */
+export function startVramMeasure(): void { playing = measureSignature() }
+
+export function ingestVramUse(text: string): void {
+  const use = parseVramUse(text)
+  if (!use || !playing) return
+  measured = addSample(measured, use, playing)
+  try { localStorage.setItem(measuredKey, JSON.stringify(measured)) } catch { /* session only */ }
+}
+
+function renderMeasured(use: Measured): string {
+  const verdict = measuredVerdict(use)
+  const gb = (mb: number) => number(Math.round(mb / 10.24) / 100)
+  const scale = Math.max(use.used, use.budget) * 1.08
+  const text = verdict === 'fits' ? l('It fit in the card with these settings.', 'Coube na placa com estes ajustes.')
+    : verdict === 'tight' ? l('It fit, but very close to the limit.', 'Coube, mas muito perto do limite.')
+    : l('It went over the limit. Try the Lightest level on the Dashboard.', 'Passou do limite. Tente o nível Mais leve no Painel.')
+  return `<div class="fit-meter ${verdict}">
+    <div class="fit-summary"><strong>${esc(l('VRAM measured in the game', 'VRAM medida no jogo'))}</strong>
+      <span>${esc(l(`Peak ${gb(use.used)} / ${gb(use.budget)} GB`, `Pico de ${gb(use.used)} / ${gb(use.budget)} GB`))}</span></div>
+    <div class="fit-track" aria-hidden="true" style="--limit:${100 * use.budget / scale}%"><i style="width:${100 * use.used / scale}%;--shade:90%"></i></div>
+    <div class="fit-reason">${esc(text)}</div>
+    ${renderApply()}
+  </div>`
+}
+
+function renderApply(): string {
+  const profile = profileFor(state.hardware, storedLevel())
+  if (!profile || !profileChanges(state.config, settingValue, profile).length) return ''
+  return `<div class="fit-profile">
+      <span>${esc(l('The automatic profile for your card is not applied yet.', 'O perfil automático da sua placa ainda não foi aplicado.'))}</span>
+      <button type="button" class="btn sm primary" data-action="apply-profile">${esc(l('Apply profile', 'Aplicar perfil'))}</button>
+    </div>`
 }
 
 function number(value: number) {
@@ -53,6 +100,7 @@ function reasonText({ key, params }: ConfigFit['reasons'][number]) {
 
 export function renderFitBar(fit: ConfigFit): string {
   if (!fit.budget_gb) return ''
+  if (measured && measured.signature === measureSignature()) return renderMeasured(measured)
   // Keep the estimate itself untouched and say what it leaves out.
   const lightest = fit.verdict === 'over' && isLightest(state.config, settingValue)
   const scale = Math.max(fit.estimated_gb, fit.total_vram_gb)
@@ -72,10 +120,7 @@ export function renderFitBar(fit: ConfigFit): string {
     ${lightest ? `<div class="fit-reason">${esc(l(
       'Video memory is already set to the lightest level. This estimate does not subtract the reduced textures. Press F9 in the game to see the real use.',
       'A memória de vídeo já está no nível mais leve. Esta estimativa não desconta as texturas reduzidas. Aperte F9 no jogo para ver o uso real.'))}</div>` : fit.reasons.map(reason => `<div class="fit-reason">${reasonText(reason)}</div>`).join('')}
-    ${fit.verdict === 'over' && !lightest && tierFor(state.hardware) ? `<div class="fit-profile">
-      <span>${esc(l('The automatic profile for your card is not applied yet.', 'O perfil automático da sua placa ainda não foi aplicado.'))}</span>
-      <button type="button" class="btn sm primary" data-tab="Dashboard">${esc(l('See profile', 'Ver perfil'))}</button>
-    </div>` : ''}
+    ${renderApply()}
   </div>`
 }
 

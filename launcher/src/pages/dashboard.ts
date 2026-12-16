@@ -8,12 +8,13 @@ import {
   History, WINDOW_SECONDS, percentages, runs,
   type Machine, type Metric, type Reading, type Sample, type Status,
 } from '../loq/sensors'
+import { storedLevel, storeLevel } from '../loq/level'
 import { l } from '../loq/text'
 import { compactGpuName, el, formatChoiceLabel, settingValue } from '../render'
 import { state } from '../state'
 import { runSetupAction } from './system'
 import { esc } from '../ui'
-import type { Page } from '../views'
+import { type Page, views } from '../views'
 import { invoke } from '@tauri-apps/api/core'
 import './dashboard.css'
 
@@ -176,15 +177,14 @@ function storeUndo(text: string | null): void {
 function changeLabel({ key }: Change): string {
   if (key === 'console') return t('Console profile')
   if (key === 'dlssInt8') return 'DLSS INT8'
+  if (key === 'streamBudget') return l('Streaming limit', 'Limite de streaming de texturas')
   return t(state.definitions.get(key)?.label ?? key)
 }
-function choice(value: string): string {
+function choice(value: Change['to']): string {
+  if (value === null) return 'Auto'
+  if (typeof value === 'number') return num(value) + ' MB'
   return value === 'series-s' ? 'Series S' : value === 'series-x' ? 'Series X' : formatChoiceLabel(value)
 }
-
-const levelKey = 'loq.level'
-let level: Level = 'balanced'
-try { if (localStorage.getItem(levelKey) === 'lightest') level = 'lightest' } catch { /* session only */ }
 
 /** Windows decides which card runs vodka.exe. Only offered when it is undecided. */
 function wrongGpu(): boolean {
@@ -202,16 +202,16 @@ function profileCard(): string {
     return wrap(note(state.hardwarePending ? t('Detecting…')
       : l('Waiting for the game settings file.', 'Aguardando o arquivo de ajustes do jogo.')))
   }
-  const profile = profileFor(state.hardware, level)
+  const profile = profileFor(state.hardware, storedLevel())
   if (!profile) {
     return wrap(note(l('This card does not need a lighter profile, or its video memory could not be read.',
       'Esta placa não precisa de um perfil mais leve, ou não foi possível ler a memória de vídeo dela.')))
   }
   const option = (id: Level, label: string) =>
-    `<button type="button" class="seg-btn" role="radio" id="level-${id}" data-loq-level="${id}" aria-checked="${level === id}">${esc(label)}</button>`
+    `<button type="button" class="seg-btn" role="radio" id="level-${id}" data-loq-level="${id}" aria-checked="${storedLevel() === id}">${esc(label)}</button>`
   const levels = `<div class="segmented profile-levels" role="radiogroup" aria-label="${esc(l('Profile level', 'Nível do perfil'))}">
     ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}</div>`
-  const about = level === 'balanced'
+  const about = storedLevel() === 'balanced'
     ? l('Start here. Full HD output, 30 FPS limit and less load on the card and the CPU.',
       'Comece por este. Imagem em Full HD, limite de 30 FPS e menos carga na placa e no processador.')
     : l('Use it if Light still drops. 720p output and low shadows, light and water. Some of these settings are experimental: go back to Light if the picture looks wrong.',
@@ -231,9 +231,8 @@ function profileCard(): string {
   `${undoButton}<button type="button" class="btn sm primary" data-loq="apply"${state.setupBusy ? ' disabled' : ''}>${esc(l('Apply profile', 'Aplicar perfil'))}</button>`)
 }
 
-async function applyProfile(): Promise<void> {
-  const chosen = level
-  const profile = profileFor(state.hardware, chosen)
+export async function applyProfile(): Promise<void> {
+  const profile = profileFor(state.hardware, storedLevel())
   if (!profile || state.setupBusy || state.updateInstalling) return
   const changes = profileChanges(state.config, settingValue, profile)
   const fixGpu = wrongGpu()
@@ -260,6 +259,7 @@ async function applyProfile(): Promise<void> {
   if (fixGpu) await runSetupAction('setup-fix', { dataset: { fix: 'gpupref' } })
   if (fixGpu && wrongGpu()) return // the setup action already reported why
   setNotice(l('Profile applied.', 'Perfil aplicado.'))
+  if (state.tab === 'Settings') views.refreshSettingsViewPreservingFocus()
   drawProfile()
 }
 
@@ -354,8 +354,7 @@ export const dashboardPage: Page = {
       else if (action === 'undo') undoProfile()
       const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel
       if (picked === 'balanced' || picked === 'lightest') {
-        level = picked
-        try { localStorage.setItem(levelKey, picked) } catch { /* session only */ }
+        storeLevel(picked)
         drawProfile()
         el('level-' + picked)?.focus()
       }

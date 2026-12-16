@@ -12,7 +12,8 @@ registerHooks({
     return next(specifier === './controls' ? specifier + '.ts' : specifier, context)
   },
 })
-const { isLightest, tierFor } = await import('../src/loq/profile.ts')
+const { LOQ_PROFILE, isLightest, profileChanges, profileFor } = await import('../src/loq/profile.ts')
+const { addSample, measuredVerdict, parseVramUse, withStreamLimit } = await import('../src/loq/vram.ts')
 const { evaluateConfigFit, fitSignature, trimEdits, presetAdvice } = await import('../src/budget.ts')
 const cases = JSON.parse(readFileSync(new URL('budget-cases.json', import.meta.url)))
 const config = (launch = {}) => ({
@@ -99,7 +100,7 @@ function fixture(storage = new Map()) {
     settingsLoaded: true, values: { ...stacked }, pendingSettingWrites: {}, writes: [], evaluateConfigFit, trimEdits, fitSignature,
     tx: (key, ...params) => key.replace(/\{(\d+)\}/g, (_, index) => params[index]), icons: { close: 'X' },
     getLanguage: () => 'en', updateQuickGraphics() {}, saveConfig: async () => {},
-    isLightest, tierFor, l: en => en, esc: String, settingValue: key => app.pendingSettingWrites[key] ?? app.values[key] ?? 'default',
+    isLightest, profileChanges, profileFor, addSample, measuredVerdict, parseVramUse, withStreamLimit, storedLevel: () => 'balanced', l: en => en, esc: String, settingValue: key => app.pendingSettingWrites[key] ?? app.values[key] ?? 'default',
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     flushSettingWrites() { app.writes.push(app.pendingSettingWrites); app.pendingSettingWrites = {} },
   }
@@ -226,14 +227,48 @@ test('VRAM labels and all structured reasons are translated across the 13 catalo
   }
 })
 
-test('the red warning leads to the profile only while there is one to apply', () => {
+const line = (used, budget = 5226, target = 5063) => `2026-12-15T22:00:00Z  INFO larp_gpu::cardmem: card memory summary pools=Streamed 1200, Textures 900 ram_mb=9000 free_in_layer_heaps_mb=80 card_mb=${used} budget_mb=${budget} target_mb=${target} pool_mb=1100 pool_budget_mb=4000 level=1`
+
+test('a lower streaming limit lowers the estimate by what the engine stops reserving', () => {
+  const hw = { ...ampere, vramBytes: 5.78 * 2 ** 30 }
+  const cfg = config({ ...LOQ_PROFILE.launch })
+  const fit = evaluateConfigFit(hw, cfg, LOQ_PROFILE.settings)
+  assert.equal(fit.verdict, 'over')
+  const limited = withStreamLimit(fit, 1280)
+  assert.equal(limited.verdict, 'tight')
+  assert.ok(limited.estimated_gb < limited.budget_gb, limited.estimated_gb + ' / ' + limited.budget_gb)
+  assert.ok(Math.abs(limited.segments.reduce((sum, part) => sum + part.gb, 0) - limited.estimated_gb) < 0.011)
+  assert.deepEqual(limited.trim_actions, [])
+  assert.equal(withStreamLimit(fit, null), fit)
+  assert.equal(withStreamLimit(fit, 4000), fit)
+})
+
+test('the engine line gives the real use, kept as a peak for one setup only', () => {
+  assert.deepEqual(parseVramUse(line(4800)), { used: 4800, budget: 5226, target: 5063 })
+  for (const bad of ['card_mb=1 budget_mb=2 target_mb=2', 'card memory summary card_mb=4800', line(4800, 0)]) assert.equal(parseVramUse(bad), null)
+  let m = addSample(null, parseVramUse(line(4800)), 'a')
+  m = addSample(m, parseVramUse(line(4700)), 'a')
+  assert.deepEqual([m.used, m.samples], [4800, 2])
+  assert.deepEqual([addSample(m, parseVramUse(line(4000)), 'b').used], [4000])
+  assert.deepEqual([4800, 5100, 5300].map(used => measuredVerdict({ used, budget: 5226, target: 5063 })), ['fits', 'tight', 'over'])
+})
+
+test('the meter offers the profile until it is applied, then shows the measured use', () => {
   const app = fixture()
-  app.hardware = { ...ampere, gpu: 'NVIDIA GeForce RTX 4050 Laptop GPU', vramBytes: 6 * 2 ** 30 }
+  app.hardware = { ...ampere, gpu: 'NVIDIA GeForce RTX 4050 Laptop GPU', vramBytes: 5.78 * 2 ** 30 }
   app.state = app
   const bar = () => app.renderFitBar(app.currentFit())
-  assert.match(bar(), /data-tab="Dashboard"/)
-  app.config.launch.console = 'series-s'
-  app.values = { texture_detail: '2 levels down' }
-  assert.doesNotMatch(bar(), /data-tab="Dashboard"/)
+  assert.match(bar(), /data-action="apply-profile"/)
+  const profile = profileFor(app.hardware, 'balanced')
+  Object.assign(app.config.launch, profile.launch)
+  app.values = { ...profile.settings }
+  assert.doesNotMatch(bar(), /apply-profile/)
   assert.match(bar(), /fit-meter tight/)
+  app.ingestVramUse(line(4800))
+  assert.doesNotMatch(bar(), /measured in the game/)
+  app.startVramMeasure()
+  app.ingestVramUse(line(4800))
+  assert.match(bar(), /fit-meter fits[^]*measured in the game/)
+  app.values.texture_detail = 'default'
+  assert.doesNotMatch(bar(), /measured in the game/)
 })
