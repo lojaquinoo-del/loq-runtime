@@ -52,7 +52,7 @@ pub(super) fn overlay_theme_env(theme: &config::Theme) -> String {
     let mut parts = Vec::with_capacity(1 + theme.colors.len());
     // The VODKA core does not know the LOQ preset. Send its nearest palette
     // with the LOQ accent, which the core's theme format accepts.
-    if theme.preset == "loq" {
+    if matches!(theme.preset.as_str(), "loq" | "ember") {
         parts.push("obsidian".into());
         if !theme.colors.contains_key("accent") {
             parts.push("accent=#2f86ff".into());

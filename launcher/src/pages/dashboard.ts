@@ -214,8 +214,8 @@ function profileCard(): string {
   const about = level === 'balanced'
     ? l('Start here. Full HD output, 30 FPS limit and less load on the card and the CPU.',
       'Comece por este. Imagem em Full HD, limite de 30 FPS e menos carga na placa e no processador.')
-    : l('Use it if Light still drops. 720p output and low shadows, light and water. VODKA marks some of these settings as untested: go back to Light if the picture looks wrong.',
-      'Use se o Leve ainda cair. Imagem em 720p e sombras, luz e água no mínimo. O VODKA marca parte destes ajustes como não testada: volte para o Leve se a imagem ficar estranha.')
+    : l('Use it if Light still drops. 720p output and low shadows, light and water. Some of these settings are experimental: go back to Light if the picture looks wrong.',
+      'Use se o Leve ainda cair. Imagem em 720p e sombras, luz e água no mínimo. Parte destes ajustes é experimental: volte para o Leve se a imagem ficar estranha.')
   const changes = profileChanges(state.config, settingValue, profile)
   const fixGpu = wrongGpu()
   const undo = parseUndo(storedUndo())

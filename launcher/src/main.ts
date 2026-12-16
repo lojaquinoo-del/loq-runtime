@@ -3,7 +3,7 @@ import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
 import { listenForProcessStatus } from './api/launcherShell'
 import { fovSetting, hdrSliderFields, percentageKeys, titleSwitchOff } from './controls'
 import { setNotice } from './feedback'
-import { setLanguage, t } from './i18n'
+import { setBrand, setLanguage, t } from './i18n'
 import { type ModChange } from './mods'
 import { firstRunProcessChanged, runFirstRunAction } from './pages/first-run'
 import { editShortcut, setWindowPreference } from './pages/settings-launcher-rows'
@@ -473,6 +473,9 @@ async function main(): Promise<void> {
   state.boot = await invoke<Bootstrap>('bootstrap')
   state.config = state.boot.config.linux ? structuredClone(state.boot.config) : state.boot.config
   state.config.rememberWindowState ??= true
+  // The orange theme is gone. Earlier resets could leave it selected.
+  if (state.config.theme?.preset === 'ember') state.config.theme = { ...state.config.theme, preset: 'loq' }
+  setBrand('LOQ Runtime')
   state.firstRunPending = state.boot.firstRun
   await setLanguage(state.config.language, state.boot.systemLanguage).catch(() => setLanguage('en', null))
   if (state.boot.platform?.importPath) {

@@ -44,6 +44,7 @@ function updateMenu(): string {
       <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>
       <button type="button" data-action="previous-versions" id="menu-versions">${icons.revert}${tx('Other versions')}</button>
       <p role="status" id="update-result" hidden></p>`}
+      <button type="button" data-action="about">${icons.info}${esc(l('About and license', 'Sobre e licença'))}</button>
     </div>`
 }
 
@@ -104,7 +105,7 @@ function drawUpdateUi(): void {
 
 function drawInstallProgress(banner: HTMLElement): void {
   const p = state.updateProgress
-  const msg = p?.message ? backendText(p.message).replaceAll('VODKA', 'LOQ Runtime') : t('Preparing update…')
+  const msg = p?.message ? backendText(p.message) : t('Preparing update…')
   const hasTotal = p?.total != null && p.total > 0
   const pct = hasTotal ? Math.min(100, Math.round((p!.bytes / p!.total!) * 100)) : null
   const detail =

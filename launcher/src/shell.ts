@@ -643,6 +643,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'previous-versions':
       await showPreviousVersions()
       break
+    case 'about':
+      showAbout()
+      break
     case 'check-update':
       await checkForUpdates(true)
       break
@@ -653,6 +656,26 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       dismissUpdate()
       break
   }
+}
+
+/** The license asks that people can see where the program comes from. */
+function showAbout(): void {
+  if (document.querySelector('dialog.about')) return
+  const dialog = document.createElement('dialog')
+  dialog.className = 'version-picker about'
+  dialog.setAttribute('aria-labelledby', 'about-title')
+  dialog.innerHTML = `<h2 id="about-title">LOQ Runtime ${esc(state.boot.appVersion)}</h2>
+    <p>${esc(l('Free software under the GPL-3.0 license, without warranty. You may use, change and share it under the same license.',
+      'Software livre sob a licença GPL-3.0, sem garantia. Você pode usar, modificar e compartilhar sob a mesma licença.'))}</p>
+    <p>${esc(l('Modified version of VODKA 0.7.6, by skuza and contributors.', 'Versão modificada do VODKA 0.7.6, de skuza e colaboradores.'))}</p>
+    <div class="version-actions">
+      <button class="btn" type="button" data-action="open-link" data-link="releases">${esc(l('Source code', 'Código-fonte'))}</button>
+      <button class="btn primary" type="button" data-close autofocus>${esc(l('Close', 'Fechar'))}</button>
+    </div>`
+  dialog.onclose = () => dialog.remove()
+  dialog.querySelector<HTMLElement>('[data-close]')!.onclick = () => dialog.close()
+  document.querySelector('#app')!.append(dialog)
+  dialog.showModal()
 }
 
 async function syncWindowMaxState(): Promise<void> {
@@ -704,7 +727,6 @@ function mountShell(): void {
             ).join('')}
           </nav>
           <div class="rail-footer">
-            <p class="rail-credit">${esc(l('Modified from VODKA, by skuza. GPL-3.0 license.', 'Modificado a partir do VODKA, de skuza. Licença GPL-3.0.'))}</p>
             ${updateMenu()}
           </div>
         </aside>

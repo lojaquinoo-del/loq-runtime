@@ -76,7 +76,20 @@ export function getLanguage(): Locale {
   return language
 }
 
+// The program's own name on screen. Catalog keys keep the upstream text, so
+// translations still match. File names such as vodka.exe are not changed.
+let brand = ''
+export function setBrand(name: string): void { brand = name }
+export function branded(text: string): string {
+  return brand ? text.replace(/\bVODKA\b(?!-)/g, brand)
+    .replace('used by vodka.exe', 'used by the game').replace('usada pelo vodka.exe', 'usada pelo jogo') : text
+}
+
 export function t(source: string, ...args: (string | number)[]): string {
+  return branded(translate(source, ...args))
+}
+
+export function translate(source: string, ...args: (string | number)[]): string {
   const text = Object.hasOwn(messages, source) ? messages[source] : source
   if (!args.length) return text
   // Keep the two operands together in an RTL sentence. The inner isolates

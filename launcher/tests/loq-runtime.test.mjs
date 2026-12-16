@@ -90,3 +90,10 @@ test('only the lightest memory setup replaces the red warning', () => {
     { ray_reconstruction: 'on' }, { neural_rendering: 'on' }, { frame_warp: 'on' }]) assert.ok(!check(changed), JSON.stringify(changed))
   assert.ok(!check({}, { launch: { console: 'series-x' } }))
 })
+
+test('the default theme is blue everywhere and the orange one cannot return', () => {
+  const sources = ['main.ts', 'shell.ts', 'palette.ts', 'pages/settings/defaults.ts'].map(f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'))
+  for (const source of sources) assert.doesNotMatch(source, /buildThemeForPreset\('ember'\)|id: 'ember'/)
+  assert.match(sources[3], /buildThemeForPreset\('loq'\)/)
+  assert.doesNotMatch(readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8'), /data-theme="ember"/)
+})

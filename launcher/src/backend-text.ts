@@ -1,4 +1,4 @@
-import { getLanguage, t } from './i18n'
+import { branded, getLanguage, translate as t } from './i18n'
 
 // The native launcher sends these formatted status strings over IPC. Localize
 // known messages for display only; the diagnostic log still receives the original.
@@ -46,6 +46,10 @@ const formattedMessages: readonly [RegExp, string][] = [
 ]
 
 export function backendText(source: string): string {
+  return branded(localize(source))
+}
+
+function localize(source: string): string {
   // Keep the launcher's initial label in every language until the scan reports counters.
   if (/^containers\s+scanning for shaders$/i.test(source)) {
     return t('Scanning game shader archives (~1–2 min on first pass)…')

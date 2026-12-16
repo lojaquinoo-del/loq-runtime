@@ -20,6 +20,7 @@ async function open(startupStatus, duringLoad = []) {
       assert.ok(listeners.has('process-status'))
       return { config: { paths: {} }, definitions: [], configPath: 'private-config-path', startupStatus }
     },
+    setBrand() {},
     async setLanguage() {
       for (const payload of duringLoad) listeners.get('process-status')({ payload })
     },
