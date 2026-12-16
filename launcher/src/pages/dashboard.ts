@@ -10,7 +10,7 @@ import {
   type Machine, type Metric, type Reading, type Sample, type Status,
 } from '../loq/sensors'
 import { storedLevel, storeLevel } from '../loq/level'
-import { causes, reportText, type Cause, type Session } from '../loq/session'
+import { causes, limitedBy, perMinute, reportText, type Cause, type Session } from '../loq/session'
 import { friendlyName, kindOf, type Program } from '../loq/programs'
 import { l } from '../loq/text'
 import { compactGpuName, el, formatChoiceLabel, selectedRuntimes, settingValue } from '../render'
@@ -291,6 +291,7 @@ function undoProfile(): void {
 // ----------------------------------------------------------- last session
 
 let session: Session | null = null
+let past: Session[] = []
 let sessionFor: boolean | undefined
 
 /** Read when the page opens and each time a game ends. */
@@ -299,6 +300,7 @@ async function refreshSession(): Promise<void> {
   if (sessionFor === active) return
   sessionFor = active
   try { session = await invoke<Session | null>('last_session') } catch { session = null }
+  try { past = await invoke<Session[]>('session_history') } catch { past = [] }
 }
 
 function advice(cause: Cause, s: Session): string {
@@ -334,6 +336,23 @@ function sessionCard(): string {
     <dl class="session-facts">${cells.map(([label, text, note]) => `<div><dt>${esc(label)}</dt><dd><bdi>${esc(text)}</bdi>${note ? `<small>${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>
     ${found.length ? `<ul class="session-causes">${found.map(cause => `<li>${esc(advice(cause, s))}</li>`).join('')}</ul>`
       : `<p class="profile-note">${esc(l('Nothing stood out in this game.', 'Nada fora do normal nesta partida.'))}</p>`}`
+}
+
+function labCard(): string {
+  const on = state.config.launch.textureTidying
+  const tidied = (s: Session) => !s.settings.includes('texture_tidying=off')
+  const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
+  const limit = (s: Session) => ({ cap: l('FPS limit', 'Limite de FPS'), gpu: l('Card', 'Placa'), cpu: l('CPU', 'Processador') })[limitedBy(s)!] ?? '—'
+  const rows = past.slice(0, 6).map(s => `<tr><th scope="row">${esc(new Date(s.ended * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}<small>${
+    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))} · ${num(Math.round(s.seconds / 60))} min</small></th>
+    <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
+  return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
+    <div class="pilot-row lab-first"><div><b>${esc(l('Texture tidying', 'Arrumação de texturas'))}</b>
+    <p class="profile-note">${esc(l('The engine moves textures around in the video memory to free space. Pausing may reduce freezes, or fill the memory sooner. Play the same route once each way and compare below. Takes effect the next time you play.',
+      'O motor muda texturas de lugar na memória de vídeo para abrir espaço. Pausar pode diminuir as travadas ou encher a memória mais cedo. Faça o mesmo trajeto uma vez de cada jeito e compare abaixo. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${on ? ' primary' : ''}" id="loq-tidy" data-loq="tidy" aria-pressed="${on}">${esc(on ? l('On', 'Ligada') : l('Paused', 'Pausada'))}</button></div>
+    ${rows ? `<table class="profile-table lab"><thead><tr>${[l('Game', 'Partida'), l('Average FPS', 'FPS médio'), l('Worst', 'Pior trecho'), l('Freezes per min', 'Travadas longas por min'), l('Peak video memory', 'Pico de vídeo'), l('Held back by', 'Gargalo')].map(text => `<th scope="col">${esc(text)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`
+      : `<p class="profile-note">${esc(l('Games of 3 minutes or more appear here for comparison.', 'Partidas de 3 minutos ou mais aparecem aqui para comparar.'))}</p>`}`
 }
 
 async function copySession(): Promise<void> {
@@ -402,6 +421,7 @@ function drawLive(): void {
     draw('rows-' + metric, renderRows(metric))
   }
   draw('loq-session', sessionCard())
+  draw('loq-lab', labCard())
   draw('loq-programs', programsCard())
   const error = el('sensor-error')
   if (error) {
@@ -447,6 +467,7 @@ export const dashboardPage: Page = {
     <div class="meters">${metrics.map(tile).join('')}</div>
     <section class="profile" id="loq-profile" aria-labelledby="profile-title">${profileCard()}</section>
     <section class="profile" id="loq-session" aria-labelledby="session-title">${sessionCard()}</section>
+    <section class="profile" id="loq-lab" aria-labelledby="lab-title">${labCard()}</section>
     <section class="profile" id="loq-programs" aria-labelledby="programs-title">${programsCard()}</section>
   </div>`,
   mounted() {
@@ -465,6 +486,13 @@ export const dashboardPage: Page = {
     }
     el('loq-session')!.onclick = event => {
       if ((event.target as Element).closest('[data-loq="copy-session"]')) void copySession()
+    }
+    el('loq-lab')!.onclick = event => {
+      if (!(event.target as Element).closest('[data-loq="tidy"]')) return
+      state.config.launch.textureTidying = !state.config.launch.textureTidying
+      void saveConfig().catch(() => undefined) // saveConfig reports the error.
+      draw('loq-lab', labCard())
+      el('loq-tidy')?.focus()
     }
     el('loq-profile')!.onclick = event => {
       const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq

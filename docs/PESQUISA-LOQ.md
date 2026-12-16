@@ -1,0 +1,60 @@
+# Diário de pesquisa: LOQ Runtime no Lenovo LOQ 15IAX9E
+
+Máquina: i7-12650HX, RTX 4050 Laptop 6 GB, 16 GB de RAM, Windows 11.
+Só entram aqui números medidos em partidas reais. Correlação não é prova: cada
+hipótese só muda de estado depois de um teste em que uma coisa só foi alterada.
+
+## Linha de base: versão 1.9.0, perfil Cidade, 40 min, 16/12/2026
+
+| Medida | Valor |
+|---|---|
+| FPS médio / pior trecho | 20,5 / cerca de 8 a 12 |
+| Travadas de 150 ms ou mais | 91 (2,3 por min); 69 com mais de 80 ms esperando a montagem das listas no processador |
+| Memória de vídeo | pico de 5741 MB, orçamento de 5152 MB, cheia em 83% das medições |
+| Memória total livre (mínimo) | 494 MB |
+| Texturas mudadas de lugar | 7192 MB |
+
+Os 53 intervalos entre resumos de memória, separados em três grupos iguais:
+
+| Mudança de texturas | MB/s | FPS | Objetos por quadro | Travadas longas/min |
+|---|---|---|---|---|
+| Pouca | 0,74 | 23,1 | 5312 | 0,3 |
+| Média | 2,91 | 20,7 | 6001 | 1,1 |
+| Muita | 5,0 | 18,4 | 5578 | 4,8 |
+
+Correlação do FPS: mudança de texturas -0,65; objetos -0,56; memória de vídeo -0,50.
+
+## Hipóteses
+
+### H1. A arrumação de texturas custa FPS e causa travadas (em teste, 2.1.0)
+- Base: `mips.rs` (`compact`) começa com a placa acima de 80% do orçamento
+  (`cardmem.rs`, `placement_cap`), o que nesta placa é quase o tempo todo. Com a
+  placa acima do alvo basta haver 96 MB livres nos blocos (`texheap.rs`,
+  `compaction_wanted`); o espaço livre medido ficou entre 76 e 178 MB.
+- Contra: andar rápido pela cidade carrega mais texturas e também derruba o FPS.
+  As duas coisas sobem juntas mesmo que a arrumação não tenha culpa.
+- Teste: `LARP_COMPACT_TEXTURES=0` contra o normal, no mesmo trajeto.
+- Confirma se: travadas longas por minuto caem de forma clara nas duas repetições.
+- Derruba se: nada muda, ou a memória passa mais do limite e o FPS cai.
+
+### H2. Cópias de memória guardam espaço morto (falta medir)
+- Base: `ownedslab.rs` nunca reutiliza um trecho liberado. Um bloco de 16 MB fica
+  inteiro enquanto restar uma cópia nele, e o limite aceita o dobro do que está
+  vivo mais 64 MB. O grupo "Copies" foi de 625 para cerca de 1100 MB.
+- Falta: separar quanto está vivo e quanto está parado. O próximo motor registra.
+
+### H3. O piloto automático segura as quedas (em teste, 2.0.0)
+- Teste: pior trecho e FPS médio da 2.0/2.1 contra a linha de base.
+
+## Áreas
+
+| Área | Situação |
+|---|---|
+| Memória de vídeo | H1 e H2 |
+| Carregamento de texturas | O motor já afina as distantes sob pressão, e aqui fica no nível 4 de 4. Depende de liberar memória |
+| Shaders | Cache saudável: 3066 de 3068 carregados prontos. Não é o gargalo. 3 das 91 travadas longas esperaram shader |
+| Resolução dinâmica | Não é a prioridade: a placa ficou com folga (cerca de 65%). Baixar resolução alivia a placa, não o processador |
+| Carregamento do mundo | Ligado a H1 e H2 |
+| Ritmo dos quadros | Medido em travadas longas por minuto |
+| Gargalo | Mostrado por partida desde a 2.1.0 |
+| Otimizador | Piloto automático, desde a 2.0.0 |

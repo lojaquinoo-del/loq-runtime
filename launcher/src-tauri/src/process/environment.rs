@@ -102,6 +102,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_WEATHER_FIX",
     "LARP_RAIN_FIX",
     "LARP_AUTOPILOT",
+    "LARP_COMPACT_TEXTURES",
     "LARP_DS_TRIGGERS",
     "LARP_DS_HAPTICS",
     "LARP_DS_TRIGGER_STRENGTH",
@@ -456,6 +457,11 @@ pub(super) fn build(
         child.env("LARP_AUTOPILOT", "1");
     } else {
         child.env_remove("LARP_AUTOPILOT");
+    }
+    if kind == Kind::Play && !launch.texture_tidying {
+        child.env("LARP_COMPACT_TEXTURES", "0");
+    } else {
+        child.env_remove("LARP_COMPACT_TEXTURES");
     }
     // DualSense: left unset when on, so they turn on only while a PlayStation
     // pad is connected (`1` would force the PS5 rumble curve on Xbox pads too).

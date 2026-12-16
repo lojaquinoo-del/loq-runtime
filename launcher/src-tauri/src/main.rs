@@ -713,6 +713,7 @@ fn main() {
             sensors::hardware_sample,
             sensors::top_programs,
             session::last_session,
+            session::session_history,
             check_path,
             first_run::inspect_game_dir,
             save_config,

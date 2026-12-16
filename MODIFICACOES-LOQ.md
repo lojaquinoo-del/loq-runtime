@@ -21,6 +21,7 @@ chamada dele em `settings.rs`). O resto de `crates/`, `apps/` e `shaders/` não 
 | Relatório da última partida | `launcher/src-tauri/src/session.rs`, `launcher/src/loq/session.ts` |
 | Modo de energia de máximo desempenho durante o jogo | `platform/windows/power.rs` |
 | Botão do piloto automático | `launcher/src/pages/dashboard.ts`, `src-tauri/src/process/environment.rs` |
+| Laboratório: histórico das partidas e teste da arrumação de texturas | `launcher/src-tauri/src/session.rs`, `launcher/src/pages/dashboard.ts` |
 | Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
 
 ## Regras do projeto

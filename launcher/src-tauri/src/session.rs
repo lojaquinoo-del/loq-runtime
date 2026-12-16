@@ -44,6 +44,17 @@ pub struct Session {
     pub pilot_moves: u64,
     #[serde(default)]
     pub pilot_lightest: u64,
+    /// Frames over 150 ms, which are felt as a freeze.
+    #[serde(default)]
+    pub long_hitches: u64,
+    /// Objects drawn and ms spent preparing them, averaged over the frames.
+    #[serde(default)]
+    pub draws: Option<f64>,
+    #[serde(default)]
+    pub prepare_ms: Option<f64>,
+    /// Streamed textures moved to give video memory back, in MB.
+    #[serde(default)]
+    pub moved_mb: Option<u64>,
     pub others: Vec<Share>,
     pub boosted: bool,
     /// The settings used, as `key=value`.
@@ -99,6 +110,10 @@ struct Totals {
     programs: HashMap<String, f64>,
     rounds: u32,
     commit_free: Option<u64>,
+    long_hitches: u64,
+    draws: Mean,
+    prepare: Mean,
+    moved: Option<u64>,
     damaged: Option<String>,
     pilot_steps: u64,
     pilot_lightest: u64,
@@ -143,6 +158,18 @@ impl Totals {
                 self.checks += checks;
                 self.full += full;
             }
+            // Counted by the engine since the game started.
+            if let Some(moved) = whole("moved_mb=") {
+                self.moved = Some(moved);
+            }
+        } else if text.contains(" ms/frame (") {
+            // "15.9 fps, 62.7 ms/frame (23.4 ms preparing: ...), 6311 draws/frame; ..."
+            let draws = text.split_once(" draws/frame").and_then(|(head, _)| head.rsplit(' ').next()?.parse::<f64>().ok());
+            // A menu or a loading screen draws next to nothing.
+            if draws.is_some_and(|n| n >= 500.0) {
+                self.draws.add(draws);
+                self.prepare.add(after(text, "ms/frame ("));
+            }
         } else if text.contains("autopilot      step") {
             // The first line is the starting step, not a change.
             self.pilot_steps += 1;
@@ -155,6 +182,7 @@ impl Totals {
             self.damaged_records += 1;
         } else if text.contains("hitch: frame interval exceeded threshold") {
             self.hitches += 1;
+            self.long_hitches += u64::from(after(text, "dt_ms=").is_some_and(|ms| ms >= 150.0));
         }
     }
 
@@ -196,6 +224,10 @@ impl Totals {
             worst_fps: self.worst.map(round),
             slow_frame_ms: self.slow,
             hitches: self.hitches,
+            long_hitches: self.long_hitches,
+            draws: self.draws.get().map(f64::round),
+            prepare_ms: self.prepare.get(),
+            moved_mb: self.moved,
             vram_peak_mb: self.vram.map(|v| v.0),
             vram_budget_mb: self.vram.map(|v| v.1),
             vram_full: (self.checks > 0.0).then(|| round(100.0 * self.full / self.checks)),
@@ -266,8 +298,33 @@ impl Recorder {
         session.boosted = boosted;
         session.settings = settings;
         fs::write(path(base), serde_json::to_vec(&session)?)?;
+        remember(base, session)?;
         Ok(true)
     }
+}
+
+fn history_path(base: &Path) -> PathBuf {
+    base.join("session-history.json")
+}
+
+fn history(base: &Path) -> Vec<Session> {
+    fs::read(history_path(base)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+}
+
+/// Newest first. Under three minutes there is too little play to compare.
+fn remember(base: &Path, session: Session) -> anyhow::Result<()> {
+    if session.seconds < 180 {
+        return Ok(());
+    }
+    let mut list = history(base);
+    list.insert(0, session);
+    list.truncate(12);
+    Ok(fs::write(history_path(base), serde_json::to_vec(&list)?)?)
+}
+
+#[tauri::command]
+pub fn session_history(state: tauri::State<'_, crate::Launcher>) -> Vec<Session> {
+    history(&state.base)
 }
 
 #[tauri::command]
@@ -296,6 +353,37 @@ mod tests {
         assert_eq!((session.vram_peak_mb, session.vram_budget_mb, session.vram_full), (Some(5427), Some(5120), Some(12.5)));
         assert_eq!(session.hitches, 1);
         assert_eq!(session.gpu, None);
+    }
+
+    #[test]
+    fn the_cost_of_frames_and_of_moving_textures_is_kept() {
+        let mut totals = Totals::default();
+        for line in [
+            "INFO larp_gpu::host: 30.0 fps, 33.3 ms/frame (0.2 ms preparing: copies 0.0 ms 0.0 MB; 0.0 ms on the GPU; 0.0 ms copying back 0.0 MB), 11 draws/frame; dropped per frame: 0",
+            "INFO larp_gpu::host: 15.9 fps, 62.7 ms/frame (23.4 ms preparing: copies 1.2 ms 1.1 MB; 0.0 ms on the GPU; 0.2 ms copying back 0.0 MB), 6311 draws/frame; dropped per frame: 0",
+            "card memory summary card_mb=5430 budget_mb=5152 removed_mb=9 moved=42406 moved_mb=6957 dropped=466",
+            "WARN larp_gpu::host: hitch: frame interval exceeded threshold dt_ms=72.2 present_ms=1.4",
+            "WARN larp_gpu::host: hitch: frame interval exceeded threshold dt_ms=368.6 present_ms=1.4",
+        ] {
+            totals.line(line);
+        }
+        let session = totals.finish();
+        assert_eq!((session.draws, session.prepare_ms, session.moved_mb), (Some(6311.0), Some(23.4), Some(6957)));
+        assert_eq!((session.hitches, session.long_hitches), (2, 1));
+    }
+
+    #[test]
+    fn the_history_keeps_the_newest_games_long_enough_to_compare() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(history(dir.path()).is_empty());
+        for seconds in [60, 200, 300] {
+            remember(dir.path(), Session { seconds, ..Session::default() }).unwrap();
+        }
+        assert_eq!(history(dir.path()).iter().map(|s| s.seconds).collect::<Vec<_>>(), [300, 200]);
+        for _ in 0..20 {
+            remember(dir.path(), Session { seconds: 999, ..Session::default() }).unwrap();
+        }
+        assert_eq!(history(dir.path()).len(), 12);
     }
 
     #[test]

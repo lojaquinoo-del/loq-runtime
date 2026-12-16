@@ -5,6 +5,7 @@ export interface Session {
   cpu: number | null; cpuMhz: number | null; ramFreeMin: number | null; engineCpu: number | null
   commitFreeMinMb: number | null; damagedFile: string | null; damagedRecords: number
   pilotMoves: number; pilotLightest: number
+  longHitches: number; draws: number | null; prepareMs: number | null; movedMb: number | null
   others: { name: string; cpu: number }[]; boosted: boolean; settings: string[]
 }
 
@@ -25,6 +26,22 @@ export function causes(s: Session): Cause[] {
   return found
 }
 
+export const perMinute = (count: number | null, s: Session): number | null =>
+  count == null || s.seconds < 60 ? null : Math.round(count / (s.seconds / 60) * 10) / 10
+
+/**
+ * What limited the rate. A card with time to spare while the rate is under its
+ * limit was waiting for the CPU. Between the two there is no clear answer.
+ */
+export type Limit = 'cap' | 'gpu' | 'cpu' | null
+export function limitedBy(s: Session): Limit {
+  const cap = Number(s.settings.find(entry => entry.startsWith('frame_rate='))?.split('=')[1])
+  if (s.fps == null) return null
+  if (cap > 0 && s.fps >= cap * 0.95) return 'cap'
+  if (s.gpu == null) return null
+  return s.gpu >= 92 ? 'gpu' : s.gpu <= 85 ? 'cpu' : null
+}
+
 /** Plain text to paste in a chat. It holds no path, user name or serial. */
 export function reportText(s: Session, version: string, gpu: string): string {
   const show = (value: number | null, unit = '') => value == null ? '-' : value + unit
@@ -32,6 +49,10 @@ export function reportText(s: Session, version: string, gpu: string): string {
     `LOQ Runtime ${version} · ${gpu}`,
     `tempo: ${Math.round(s.seconds / 60)} min`,
     `fps: media ${show(s.fps)} · pior trecho ${show(s.worstFps)} · quadro lento (p99) ${show(s.slowFrameMs, ' ms')} · travadas ${s.hitches}`,
+    `travadas longas (150 ms ou mais): ${s.longHitches} · ${show(perMinute(s.longHitches, s))} por min`,
+    `gargalo: ${{ cap: 'nenhum, no limite de FPS', gpu: 'placa', cpu: 'processador' }[limitedBy(s)!] ?? 'sem resposta clara'}`,
+    `objetos por quadro: ${show(s.draws)} · preparo ${show(s.prepareMs, ' ms')}`,
+    `texturas mudadas de lugar: ${show(s.movedMb, ' MB')} · ${show(perMinute(s.movedMb, s), ' MB')} por min`,
     `vram: pico ${show(s.vramPeakMb)} de ${show(s.vramBudgetMb)} MB · cheia em ${show(s.vramFull, '%')}`,
     `gpu: ${show(s.gpu, '%')} · ${show(s.gpuWatts, ' W')} · max ${show(s.gpuTemperature, ' C')}`,
     `cpu: ${show(s.cpu, '%')} · jogo ${show(s.engineCpu, '%')} · ${show(s.cpuMhz, ' MHz')}`,

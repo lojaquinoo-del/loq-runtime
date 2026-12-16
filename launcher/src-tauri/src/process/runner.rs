@@ -29,6 +29,7 @@ fn used_settings(config: &Config) -> Vec<String> {
         format!("console={}", launch.console),
         format!("resolution={}", launch.resolution),
         format!("autopilot={}", if launch.autopilot { "on" } else { "off" }),
+        format!("texture_tidying={}", if launch.texture_tidying { "on" } else { "off" }),
         format!("stream_budget={}", launch.stream_budget.map_or("auto".into(), |mb| mb.to_string())),
     ];
     if let Ok(values) = settings::load(&config.paths.data_dir) {

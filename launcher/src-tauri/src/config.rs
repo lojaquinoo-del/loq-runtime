@@ -108,6 +108,9 @@ pub struct LaunchOptions {
     pub rain_fix: bool,
     /// The engine moves draw distance, crowd and traffic while the game runs.
     pub autopilot: bool,
+    /// The engine moves streamed textures together to give video memory back.
+    /// Off only for a comparison made on purpose.
+    pub texture_tidying: bool,
     pub gpu_crash_diagnostics: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
@@ -150,6 +153,7 @@ impl Default for LaunchOptions {
             weather_fix: false,
             rain_fix: false,
             autopilot: true,
+            texture_tidying: true,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,

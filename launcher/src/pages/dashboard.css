@@ -46,6 +46,9 @@
 .profile-levels { width: max-content; margin-top: 12px; }
 .profile-actions { display: flex; gap: 8px; }
 .pilot-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.pilot-row.lab-first { margin-top: 4px; border-top: 0; }
+.profile-table.lab td { width: 15%; }
+.profile-table.lab th small { display: block; color: var(--fg-muted); font-size: 12px; }
 .pilot-row .btn { flex: none; min-width: 92px; justify-content: center; }
 .profile-note { margin: 6px 0 0; max-width: 68ch; color: var(--fg-muted); font-size: 13px; }
 .profile-table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px; }

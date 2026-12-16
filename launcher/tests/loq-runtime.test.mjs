@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor } from '../src/loq/profile.ts'
-import { causes, reportText } from '../src/loq/session.ts'
+import { causes, limitedBy, perMinute, reportText } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
 
@@ -94,7 +94,7 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
 
 test('the session report only blames what was measured', () => {
   const empty = { ended: 1, seconds: 600, fps: 30, worstFps: 30, slowFrameMs: 34, hitches: 0, vramPeakMb: null, vramBudgetMb: null, vramFull: null,
-    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, others: [], boosted: false, settings: [] }
+    gpu: null, gpuWatts: null, gpuTemperature: null, cpu: null, cpuMhz: null, ramFreeMin: null, engineCpu: null, commitFreeMinMb: null, damagedFile: null, damagedRecords: 0, pilotMoves: 0, pilotLightest: 0, longHitches: 0, draws: null, prepareMs: null, movedMb: null, others: [], boosted: false, settings: [] }
   assert.deepEqual(causes(empty), [])
   assert.deepEqual(causes({ ...empty, vramPeakMb: 5427, vramBudgetMb: 5120, cpu: 88, cpuMhz: 1800, others: [{ name: 'chrome.exe', cpu: 30 }] }), ['vram', 'others', 'clock'])
   assert.deepEqual(causes({ ...empty, damagedFile: 'levels.rpf', damagedRecords: 10, commitFreeMinMb: 286 }), ['file', 'commit'])
@@ -103,6 +103,13 @@ test('the session report only blames what was measured', () => {
   assert.deepEqual(causes({ ...empty, worstFps: 20, gpu: 97 }), ['gpu'])
   assert.match(reportText(empty, '1.8.0', 'RTX 4050'), /fps: media 30 · pior trecho 30/)
   assert.match(reportText({ ...empty, pilotMoves: 7, pilotLightest: 5 }, "2.0.0", "x"), /piloto: 7 mudancas · nivel mais leve 5 de 6/)
+})
+
+test('the limit is named only when the readings are clear', () => {
+  const s = (fps, gpu, settings = ['frame_rate=30']) => limitedBy({ fps, gpu, settings })
+  assert.deepEqual([s(29.5, 60), s(20, 66), s(20, 97), s(20, 88), s(20, null), s(null, 50)], ['cap', 'cpu', 'gpu', null, null, null])
+  assert.equal(perMinute(91, { seconds: 2400 }), 2.3)
+  assert.equal(perMinute(null, { seconds: 2400 }), null)
 })
 
 test('only known programs get advice about closing them', () => {
