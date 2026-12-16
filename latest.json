@@ -1,20 +1,20 @@
 {
-  "tag_name": "v2.2.0",
+  "tag_name": "v2.3.0",
   "draft": false,
   "prerelease": false,
-  "name": "LOQ Runtime 2.2.0",
-  "body": "Motor novo com raio-X: o relatório mostra quanto tempo cada etapa do quadro gasta e quanta memória da placa fica parada. A primeira abertura pode demorar um pouco mais, só uma vez.\n\nLaboratório: novo teste Imagem mais nítida, para árvores, fios e bordas. Vem desligado e exige mais da placa.\n\nO FPS médio e as travadas por minuto não contam mais o tempo no menu. A barra de VRAM agora diz que mostra o pico das últimas partidas.",
-  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.2.0",
+  "name": "LOQ Runtime 2.3.0",
+  "body": "Memória de vídeo: o motor guarda bem menos espaço vazio nas cópias internas. Na cidade eram quase 500 MB parados.\n\nLaboratório: novo teste Texturas melhores, um nível acima. Vem desligado.\n\nO raio-X agora mostra quanto cada tipo de comando do jogo custa para traduzir.\n\nA primeira abertura pode demorar um pouco mais, só uma vez.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.3.0",
   "assets": [
     {
       "name": "LOQ-Runtime-win64.zip",
-      "size": 22247627,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.2.0/LOQ-Runtime-win64.zip"
+      "size": 22270577,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.3.0/LOQ-Runtime-win64.zip"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 88,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.2.0/SHA256SUMS.txt"
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.3.0/SHA256SUMS.txt"
     }
   ]
 }
