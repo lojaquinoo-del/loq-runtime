@@ -2,12 +2,13 @@
 
 Programa para Windows que mostra o uso do computador em tempo real e deixa o jogo mais leve em PCs com pouca memória de vídeo. Feito primeiro para o Lenovo LOQ com RTX 4050 de 6 GB.
 
-**Baixar:** [LOQ-Runtime-win64.zip (1.6.1)](https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.6.1/LOQ-Runtime-win64.zip). Extraia e siga o `LEIA-ME.txt`. As versões seguintes chegam pelo próprio programa.
+**Baixar:** [LOQ-Runtime-win64.zip (1.7.0)](https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v1.7.0/LOQ-Runtime-win64.zip). Extraia e siga o `LEIA-ME.txt`. As versões seguintes chegam pelo próprio programa.
 
 ## O que ele faz
 
 - Painel com uso, temperatura e memória da placa de vídeo, do processador e da RAM. Quando não há leitura, mostra o motivo.
-- Perfil automático conforme a placa detectada, com dois níveis e botão de desfazer.
+- Perfil automático conforme a placa detectada, com três níveis e botão de desfazer.
+- Lista dos programas que mais usam memória e processador.
 - Capa do jogo, lida da pasta do próprio usuário.
 - Atualização pelo aplicativo, conferida por SHA-256.
 

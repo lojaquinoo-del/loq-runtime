@@ -706,6 +706,7 @@ fn main() {
             game_art::read_game_art,
             sensors::machine_info,
             sensors::hardware_sample,
+            sensors::top_programs,
             check_path,
             first_run::inspect_game_dir,
             save_config,

@@ -9,10 +9,11 @@ import {
   type Machine, type Metric, type Reading, type Sample, type Status,
 } from '../loq/sensors'
 import { storedLevel, storeLevel } from '../loq/level'
+import { friendlyName, kindOf, type Program } from '../loq/programs'
 import { l } from '../loq/text'
-import { compactGpuName, el, formatChoiceLabel, settingValue } from '../render'
+import { compactGpuName, el, formatChoiceLabel, selectedRuntimes, settingValue } from '../render'
 import { state } from '../state'
-import { runSetupAction } from './system'
+import { installRuntimeIds, runSetupAction } from './system'
 import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { invoke } from '@tauri-apps/api/core'
@@ -210,10 +211,13 @@ function profileCard(): string {
   const option = (id: Level, label: string) =>
     `<button type="button" class="seg-btn" role="radio" id="level-${id}" data-loq-level="${id}" aria-checked="${storedLevel() === id}">${esc(label)}</button>`
   const levels = `<div class="segmented profile-levels" role="radiogroup" aria-label="${esc(l('Profile level', 'Nível do perfil'))}">
-    ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}</div>`
+    ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
   const about = storedLevel() === 'balanced'
     ? l('Start here. Full HD output, 30 FPS limit and less load on the card and the CPU.',
       'Comece por este. Imagem em Full HD, limite de 30 FPS e menos carga na placa e no processador.')
+    : storedLevel() === 'smooth'
+    ? l('Aims for more FPS on screen. 720p output, up to 40 real FPS and one generated frame between each pair. Controls respond a little later and it uses about 0.45 GB more video memory. Use it only if Lightest already holds 30 FPS.',
+      'Busca mais FPS na tela. Imagem em 720p, até 40 FPS reais e um quadro gerado entre cada dois. O controle responde um pouco mais devagar e usa cerca de 0,45 GB a mais de memória de vídeo. Use só se o Mais leve já segurar 30 FPS.')
     : l('Use it if Light still drops. 720p output and low shadows, light and water. Some of these settings are experimental: go back to Light if the picture looks wrong.',
       'Use se o Leve ainda cair. Imagem em 720p e sombras, luz e água no mínimo. Parte destes ajustes é experimental: volte para o Leve se a imagem ficar estranha.')
   const changes = profileChanges(state.config, settingValue, profile)
@@ -259,6 +263,8 @@ export async function applyProfile(): Promise<void> {
   if (fixGpu) await runSetupAction('setup-fix', { dataset: { fix: 'gpupref' } })
   if (fixGpu && wrongGpu()) return // the setup action already reported why
   setNotice(l('Profile applied.', 'Perfil aplicado.'))
+  // Frame generation needs files from NVIDIA or AMD that a new installation lacks.
+  if (storedLevel() === 'smooth' && state.runtimesChecked) void installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
   if (state.tab === 'Settings') views.refreshSettingsViewPreservingFocus()
   drawProfile()
 }
@@ -270,6 +276,42 @@ function undoProfile(): void {
   applyPreset(undo, l('Previous settings', 'Ajustes anteriores'))
   setNotice(l('Previous settings restored.', 'Ajustes anteriores restaurados.'))
   drawProfile()
+}
+
+// --------------------------------------------------------------- programs
+
+let programs: Program[] | undefined
+let programsFailed = false
+let programsAt = 0
+
+function programsCard(): string {
+  const free = sample?.ramTotal.value != null && sample.ramUsed.value != null
+    ? sample.ramTotal.value - sample.ramUsed.value : null
+  const head = `<div class="profile-head"><h2 id="programs-title">${esc(l('What is using the memory', 'O que está usando a memória'))}</h2>
+    ${free == null ? '' : `<span class="programs-free">${esc(l('Free now: ', 'Livre agora: '))}<bdi>${esc(gib(free))}</bdi></span>`}</div>`
+  if (programsFailed) return head + `<p class="profile-note">${esc(l('Windows did not share the list.', 'O Windows não liberou a lista.'))}</p>`
+  if (!programs) return head + `<p class="profile-note">${esc(reason('pending'))}</p>`
+  const advice = { close: l('You can close it before playing', 'Pode fechar antes de jogar'), system: l('Part of Windows, leave it', 'É do Windows, não mexa'),
+    app: l('Used by the game', 'Usado pelo jogo'), other: '' }
+  return `${head}<table class="profile-table programs"><thead><tr><th scope="col">${esc(l('Program', 'Programa'))}</th><th scope="col">${esc(l('Memory', 'Memória'))}</th><th scope="col">${esc(titles().cpu)}</th></tr></thead>
+    <tbody>${programs.slice(0, 6).map(program => {
+      const note = advice[kindOf(program.name)]
+      return `<tr><th scope="row"><bdi title="${esc(program.name)}">${esc(friendlyName(program.name))}</bdi>${note ? `<small>${esc(note)}</small>` : ''}</th>
+        <td>${esc(gib(program.memory))}</td><td>${program.cpu == null ? '—' : num(program.cpu) + '%'}</td></tr>`
+    }).join('')}</tbody></table>`
+}
+
+/** Every few seconds is enough, and reading all processes is not free. */
+async function refreshPrograms(): Promise<void> {
+  if (Date.now() - programsAt < 3000) return
+  programsAt = Date.now()
+  try {
+    programs = await invoke<Program[]>('top_programs')
+    programsFailed = !programs.length
+  } catch {
+    programs = undefined
+    programsFailed = true
+  }
 }
 
 // ---------------------------------------------------------------- drawing
@@ -291,6 +333,7 @@ function drawLive(): void {
     draw('chart-' + metric, chart(metric))
     draw('rows-' + metric, renderRows(metric))
   }
+  draw('loq-programs', programsCard())
   const error = el('sensor-error')
   if (error) {
     error.hidden = !failure
@@ -312,6 +355,7 @@ async function poll(): Promise<void> {
       const now = Date.now()
       const values = percentages(sample)
       for (const metric of metrics) history[metric].push(now, values[metric])
+      await refreshPrograms()
       if (visible()) drawLive()
       await new Promise(resolve => window.setTimeout(resolve, Math.max(100, INTERVAL - (performance.now() - started))))
     }
@@ -333,6 +377,7 @@ export const dashboardPage: Page = {
     <p class="sensor-error" id="sensor-error" role="alert"${failure ? '' : ' hidden'}>${esc(failure)}</p>
     <div class="meters">${metrics.map(tile).join('')}</div>
     <section class="profile" id="loq-profile" aria-labelledby="profile-title">${profileCard()}</section>
+    <section class="profile" id="loq-programs" aria-labelledby="programs-title">${programsCard()}</section>
   </div>`,
   mounted() {
     drawn.clear()
@@ -353,7 +398,7 @@ export const dashboardPage: Page = {
       if (action === 'apply') void applyProfile()
       else if (action === 'undo') undoProfile()
       const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel
-      if (picked === 'balanced' || picked === 'lightest') {
+      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth') {
         storeLevel(picked)
         drawProfile()
         el('level-' + picked)?.focus()

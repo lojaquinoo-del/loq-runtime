@@ -15,3 +15,7 @@ pub fn sample() -> Sample {
         on_battery: None,
     }
 }
+
+pub fn top_programs() -> anyhow::Result<Vec<crate::sensors::Program>> {
+    Ok(Vec::new())
+}

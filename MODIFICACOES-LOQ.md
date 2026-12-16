@@ -15,6 +15,8 @@ O motor (`crates/`, `apps/`, `shaders/`) não foi alterado.
 | Tema azul, marca e ícone | `theme.css`, `palette.ts`, `shell.ts`, `src-tauri/icons/` |
 | Atualizador lê o branch `atualizacoes` deste repositório | `src-tauri/src/updater.rs`, `updater/`, `scripts/publicar-atualizacao.py` |
 | Instalação automática do Direct3D 12 Agility SDK ao iniciar | `launcher/src-tauri/src/process/runner.rs`, `runtimes.rs` |
+| Lista de programas que mais usam memória | `launcher/src/loq/programs.ts`, `sensors.rs` |
+| Preparação de shaders em prioridade baixa e com menos processos em PCs de até 16 GB | `platform/windows/launch.rs` |
 | Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
 
 ## Regras do projeto

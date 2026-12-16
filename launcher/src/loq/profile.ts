@@ -4,7 +4,7 @@ type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget'
 export interface Edit { launch: Partial<Pick<LaunchOptions, LaunchKey>>; settings: Values }
 export interface Change { key: string; kind: 'launch' | 'setting'; from: string | number | null; to: string | number | null }
 
-export type Level = 'balanced' | 'lightest'
+export type Level = 'balanced' | 'lightest' | 'smooth'
 export type Tier = 'low' | 'mid'
 
 // VODKA marks these as untested. Values come from a configuration published by
@@ -54,6 +54,17 @@ export const LOQ_PROFILE: Edit = {
   },
 }
 
+/**
+ * The lightest picture with the 30 FPS limit lifted to 40, and one generated
+ * frame between each pair. 40 is the engine's own step between 30 and 60: a
+ * higher limit would only load the CPU for frames these cards cannot reach.
+ * DLSS frame generation runs natively on RTX 40 and 50. Others use AMD's.
+ */
+function smoothSettings(hw: Hardware): Values {
+  const native = hw.vendorId === 0x10de && /\bRTX\s*[45]0[5-9]0\b/i.test(hw.gpu ?? '')
+  return { frame_rate: '40', frame_generation: '2x', frame_generator: native ? 'dlss' : 'fsr' }
+}
+
 /** Which profile fits this card, or null when there is nothing to lighten. */
 export function tierFor(hw: Hardware | undefined): Tier | null {
   const gb = (hw?.vramBytes ?? 0) / 2 ** 30
@@ -73,15 +84,17 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
     settings.upscaler = 'fsr'
     delete settings.reflex
   }
-  if (level === 'lightest') Object.assign(settings, ENGINE_LOW, { draw_scale: '50%', crowd_density: '40%', traffic_density: '40%' })
+  const light = level !== 'balanced'
+  if (light) Object.assign(settings, ENGINE_LOW, { draw_scale: '50%', crowd_density: '40%', traffic_density: '40%' })
   else Object.assign(settings, ENGINE_DEFAULT)
-  return { launch: { ...LOQ_PROFILE.launch, ...(level === 'lightest' ? { resolution: '1280x720' } : {}),
-    streamBudget: tier === 'mid' ? null : level === 'lightest' ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget },
-    settings: level === 'lightest' ? { ...settings, upscaler_mode: 'quality' } : settings }
+  if (light) settings.upscaler_mode = 'quality'
+  if (level === 'smooth') Object.assign(settings, smoothSettings(hw!))
+  return { launch: { ...LOQ_PROFILE.launch, ...(light ? { resolution: '1280x720' } : {}),
+    streamBudget: tier === 'mid' ? null : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
 }
 
 // Every key that a profile may have replaced, in any level or tier.
-const KNOWN: Edit = { launch: LOQ_PROFILE.launch, settings: { ...LOQ_PROFILE.settings, ...ENGINE_LOW } }
+const KNOWN: Edit = { launch: LOQ_PROFILE.launch, settings: { ...LOQ_PROFILE.settings, ...ENGINE_LOW, frame_generator: 'dlss' } }
 
 /**
  * VODKA's estimate starts at 5.4 GB for Series S and ignores texture detail, so

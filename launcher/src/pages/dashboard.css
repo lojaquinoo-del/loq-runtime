@@ -51,7 +51,9 @@
 .profile-table thead th { color: var(--fg-muted); font-size: 12px; }
 .profile-table td { width: 27%; color: var(--fg-muted); }
 .profile-table td:last-child { color: var(--fg); font-weight: 650; }
-
+.programs-free { color: var(--fg-muted); font-size: 13px; }
+.programs :is(th, td):first-child small { display: block; margin-top: 1px; color: var(--fg-muted); font-size: 12px; font-weight: 500; }
+.programs td { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 900px) {
   .machine { grid-template-columns: repeat(2, minmax(0, 1fr)); }

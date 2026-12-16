@@ -315,6 +315,10 @@ impl Runner {
             Kind::Shaders => {
                 crate::pcsetup::repair_bundled_promoted_sidecars(config, root);
                 warn_foreign_shaders(config, root, output);
+                #[cfg(windows)]
+                if let Some(jobs) = crate::platform::ease_preparation(&mut first) {
+                    output.note(format!("Light preparation: {jobs} workers to leave memory for Windows."));
+                }
             }
             Kind::Profile => {}
         };

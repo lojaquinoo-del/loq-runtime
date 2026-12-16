@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor } from '../src/loq/profile.ts'
+import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
 
 const ok = value => ({ value, status: 'ok', source: 'x' })
@@ -61,6 +62,26 @@ test('every profile value exists in the engine settings', () => {
     assert.ok(source.includes(`key: "${key}"`) || source.includes(`untested("${key}"`), key)
     assert.ok(source.includes(`"${value}"`) || /^\d+%$/.test(value), key + ' ' + value)
   }
+})
+
+test('Smooth lifts the limit, generates frames and can be left again', () => {
+  const loq = card('NVIDIA GeForce RTX 4050 Laptop GPU', 6)
+  const { launch, settings } = profileFor(loq, 'smooth')
+  assert.deepEqual([settings.frame_rate, settings.frame_generation, settings.frame_generator, launch.resolution], ['40', '2x', 'dlss', '1280x720'])
+  assert.equal(profileFor(card('NVIDIA GeForce RTX 3050', 6), 'smooth').settings.frame_generator, 'fsr')
+  assert.equal(profileFor(card('Radeon RX 7600', 8, 0x1002), 'smooth').settings.frame_generator, 'fsr')
+  const undo = undoFor(profileChanges({ launch }, () => 'default', profileFor(loq, 'smooth')))
+  assert.deepEqual(parseUndo(JSON.stringify(undo)), undo)
+  assert.equal(profileFor(loq, 'balanced').settings.frame_generation, 'off')
+  assert.equal(profileFor(loq, 'balanced').settings.frame_rate, '30')
+  const source = readFileSync(new URL('../../crates/larp-game/src/settings.rs', import.meta.url), 'utf8')
+  assert.match(source, /key: "frame_rate"[\s\S]{0,700}c\("40", 40\.0\)/)
+})
+
+test('only known programs get advice about closing them', () => {
+  assert.deepEqual(['chrome.exe', 'svchost.exe', 'vodka.exe', 'driver-tool.exe', 'constructor'].map(kindOf), ['close', 'system', 'app', 'other', 'other'])
+  assert.equal(friendlyName('Discord.exe'), 'Discord')
+  assert.equal(friendlyName('driver-tool.exe'), 'driver-tool')
 })
 
 test('undo restores exactly the values that the profile replaced', () => {

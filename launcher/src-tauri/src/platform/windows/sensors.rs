@@ -5,7 +5,9 @@ use std::{
     sync::Mutex,
 };
 
+use anyhow::{Context, Result, bail};
 use windows::{
+    Wdk::System::SystemInformation::{NtQuerySystemInformation, SYSTEM_INFORMATION_CLASS},
     Win32::{
         Foundation::{FILETIME, HMODULE},
         System::{
@@ -25,7 +27,7 @@ use windows::{
     core::{HSTRING, PCSTR, PCWSTR, w},
 };
 
-use crate::sensors::{Machine, Reading, Sample, Status};
+use crate::sensors::{Machine, Program, RawProcess, Reading, Sample, Status, Times};
 
 /// pdh.h PDH_FMT_NOCAP100: turbo takes performance above 100%.
 const NOCAP100: u32 = 0x8000;
@@ -347,6 +349,93 @@ impl GpuSample {
     }
 }
 
+// --------------------------------------------------------------- programs
+
+/// SystemProcessInformation: one record per process, the source of Task
+/// Manager's list. It needs no handle to any process and no extra rights.
+fn snapshot() -> Result<Vec<u64>> {
+    const PROCESSES: SYSTEM_INFORMATION_CLASS = SYSTEM_INFORMATION_CLASS(5);
+    const TOO_SMALL: i32 = 0xC000_0004_u32 as i32;
+    let mut bytes = 512 * 1024usize;
+    for _ in 0..8 {
+        // u64 elements keep every record aligned.
+        let mut buffer = vec![0u64; bytes.div_ceil(8)];
+        let mut needed = 0;
+        // SAFETY: the size describes the buffer.
+        let status = unsafe {
+            NtQuerySystemInformation(PROCESSES, buffer.as_mut_ptr().cast(), (buffer.len() * 8) as u32, &mut needed)
+        };
+        if status.0 == TOO_SMALL {
+            // Processes may start before the next attempt.
+            bytes = (needed as usize).max(bytes) + 256 * 1024;
+            continue;
+        }
+        status.ok().context("Reading the process list")?;
+        return Ok(buffer);
+    }
+    bail!("The process list kept growing")
+}
+
+/// Offsets of the 64-bit SYSTEM_PROCESS_INFORMATION record.
+fn records(buffer: &[u64]) -> Vec<RawProcess> {
+    const HEADER: usize = 0x98;
+    let base = buffer.as_ptr() as usize;
+    let length = buffer.len() * 8;
+    let word = |at: usize| buffer[at / 8];
+    let mut list = Vec::new();
+    let mut at = 0;
+    while at % 8 == 0 && at + HEADER <= length {
+        let pid = word(at + 0x50) as usize;
+        // PID 0 is the idle time of the processors, not a program.
+        if pid != 0 {
+            let chars = (word(at + 0x38) as u16 / 2) as usize;
+            let name = (word(at + 0x40) as usize).checked_sub(base)
+                .filter(|start| start % 2 == 0 && start + chars * 2 <= length)
+                .map(|start| (0..chars).map(|i| {
+                    let byte = start + i * 2;
+                    (buffer[byte / 8] >> (8 * (byte % 8))) as u16
+                }).collect::<Vec<_>>())
+                .map(|text| String::from_utf16_lossy(&text))
+                .filter(|text| !text.is_empty())
+                .unwrap_or_else(|| "System".into());
+            list.push(RawProcess {
+                pid,
+                created: word(at + 0x20) as i64,
+                name,
+                memory: word(at + 0x08),
+                time: word(at + 0x28) as i64 + word(at + 0x30) as i64,
+            });
+        }
+        match word(at) as u32 as usize {
+            0 => break,
+            next => at += next,
+        }
+    }
+    list
+}
+
+static PREVIOUS: Mutex<Option<(std::time::Instant, Times)>> = Mutex::new(None);
+
+pub fn top_programs() -> Result<Vec<Program>> {
+    let mut previous = PREVIOUS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let list = records(&snapshot()?);
+    let now = std::time::Instant::now();
+    let processors = std::thread::available_parallelism().map_or(1, usize::from) as f64;
+    let before = previous.as_ref()
+        .map(|(then, times)| (times, (now - *then).as_secs_f64() * 1e7 * processors));
+    let mut result = crate::sensors::programs(&list, before);
+    result.truncate(8);
+    *previous = Some((now, list.iter().map(|p| ((p.pid, p.created), p.time)).collect()));
+    Ok(result)
+}
+
+pub fn total_ram() -> Option<u64> {
+    let mut memory = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: the structure carries its own size.
+    unsafe { GlobalMemoryStatusEx(&mut memory) }.ok()?;
+    Some(memory.ullTotalPhys)
+}
+
 // ----------------------------------------------------------------- sample
 
 struct Monitor {
@@ -405,6 +494,16 @@ mod tests {
         bytes[4..8].copy_from_slice(&(size as u32).to_ne_bytes());
         bytes[9] = class;
         bytes
+    }
+
+    #[test]
+    fn the_process_list_contains_this_test() {
+        let list = records(&snapshot().unwrap());
+        let me = list.iter().find(|p| p.pid == std::process::id() as usize).expect("own process");
+        let exe = std::env::current_exe().unwrap();
+        assert_eq!(me.name.to_lowercase(), exe.file_name().unwrap().to_string_lossy().to_lowercase());
+        assert!(me.created > 0 && me.time >= 0);
+        assert!(list.iter().all(|p| p.pid != 0));
     }
 
     #[test]
