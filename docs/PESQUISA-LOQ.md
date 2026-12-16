@@ -212,3 +212,9 @@ Arquivo com o código de 21 projetos, entre eles VODKA e LarpCity, e as discuss�
 - Mudança: saída de 1920x1080 com desenho de 960x544, texturas um nível acima, luz média, árvores, cabelo, partículas e
   marcas no padrão do jogo. Pessoas, carros e sombras continuam no mínimo.
 - Risco: memória de vídeo. O pico do Cidade já foi 5330 de 5152 MB.
+
+### Prioridade de gravação ligada por padrão (2.5.2), em teste
+- O jogador pediu menos testes e mais mudanças ligadas. `LARP_RECORD_PRIORITY=1` já existia no motor, desligado.
+- Base: LarpCity, cidade, 3,6 ms a menos por quadro com 8 núcleos e 6,1 ms com 6; outro PC, 29,8 para 28,8 ms. Sem piora
+  quando a placa limita. Aqui o teto é +1 e parte do trabalho já saiu dessas threads: o ganho pode ser menor.
+- Comparar na linha `record_priority` do relatório. Sai se as travadas por minuto subirem.

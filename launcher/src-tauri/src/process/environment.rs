@@ -105,6 +105,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_COMPACT_TEXTURES",
     "LARP_THIN_THREADS",
     "LARP_AUTOLAB",
+    "LARP_RECORD_PRIORITY",
     "LARP_DS_TRIGGERS",
     "LARP_DS_HAPTICS",
     "LARP_DS_TRIGGER_STRENGTH",
@@ -475,6 +476,14 @@ pub(super) fn build(
         child.env("LARP_AUTOLAB", "1").env_remove("LARP_THIN_THREADS");
     } else {
         child.env_remove("LARP_AUTOLAB");
+    }
+    // The title's threads record the frame ahead of other programs. LarpCity
+    // measured 3.6 to 6.1 ms less a frame in the city on 8 and 6 cores. The
+    // automatic test compares with the engine as it comes.
+    if kind == Kind::Play && !launch.autolab {
+        child.env("LARP_RECORD_PRIORITY", "1");
+    } else {
+        child.env_remove("LARP_RECORD_PRIORITY");
     }
     // DualSense: left unset when on, so they turn on only while a PlayStation
     // pad is connected (`1` would force the PS5 rumble curve on Xbox pads too).
