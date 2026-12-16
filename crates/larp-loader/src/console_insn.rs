@@ -490,7 +490,11 @@ static ZEROED: AtomicU64 = AtomicU64::new(0);
 /// The kinds of [`Op`] logged once, by [`Op::kind`]'s bits.
 #[cfg(windows)]
 static LOGGED: AtomicU32 = AtomicU32::new(0);
-/// A thread is replacing a `clwb` (see [`jump_over`]).
+/// Exceptions handled, by [`Op::kind`]'s bit.
+#[cfg(windows)]
+static BY_KIND: [AtomicU64; 16] = [const { AtomicU64::new(0) }; 16];
+/// A thread is replacing a `clwb` (see [`jump_over`]), or a `monitorx` or
+/// `mwaitx` (see [`replace_wait`]).
 #[cfg(windows)]
 static REPLACING: AtomicBool = AtomicBool::new(false);
 
@@ -510,6 +514,13 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
     // SAFETY: `room` bytes from `Rip` stay inside its page, which the
     // processor fetched the instruction from.
     unsafe { std::ptr::copy_nonoverlapping(rip as *const u8, bytes.as_mut_ptr(), room) };
+    // SAFETY: forwarded; the line lies in `Rip`'s page.
+    unsafe { reread(rip, &mut bytes) };
+    if WAIT_NOPS.iter().any(|nop| bytes.starts_with(nop)) {
+        // None of them can fault: another thread replaced the instruction
+        // after this one did.
+        return -1;
+    }
     let mut decoded = classify(bytes.get(..room).unwrap_or(&[]), rip);
     if decoded.short && room < WINDOW && next_page_readable(rip) {
         // SAFETY: the rest of the window lies in the page after `Rip`'s,
@@ -518,6 +529,12 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
         decoded = classify(&bytes, rip);
     }
     let Some(op) = decoded.op else { return 0 };
+    if matches!(op, Op::Monitorx | Op::Mwaitx) && wait_patch_enabled() {
+        let len = decoded.next.wrapping_sub(rip) as usize;
+        // SAFETY: the title's code, where the instruction just faulted, and its
+        // bytes. Replaced or not, this pass is done below.
+        unsafe { replace_wait(rip, op, bytes.get(..len).unwrap_or(&[])) };
+    }
     // SAFETY: forwarded from the caller.
     if !unsafe { apply(ctx, op, decoded.next) } {
         return 0;
@@ -529,10 +546,16 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
             "console instruction: emulating {name}"
         );
     }
+    if let Some(c) = BY_KIND.get(bit.trailing_zeros() as usize) {
+        c.fetch_add(1, Relaxed);
+    }
     let count = EMULATED.fetch_add(1, Relaxed) + 1;
     if count >= REPORT_FROM && count.is_power_of_two() {
         let (thunk_aligned, thunk_unaligned) = clzero_thunk_stats();
-        tracing::debug!(
+        // By bit, as `Op::kind` gives them: what is worth replacing next.
+        let by_kind = BY_KIND.each_ref().map(|c| c.load(Relaxed));
+        tracing::info!(
+            by_kind = ?by_kind,
             emulated = count,
             memory_queries = QUERIES.load(Relaxed),
             zeroed_mib = ZEROED.load(Relaxed) >> 20,
@@ -836,6 +859,107 @@ unsafe fn jump_over(at: u64, len: usize) -> bool {
     };
     REPLACING.store(false, std::sync::atomic::Ordering::Release);
     replaced
+}
+
+/// What [`replace_wait`] puts in place of a `monitorx` and a `mwaitx` of 3 and
+/// 4 bytes: a `nop`, and a `pause` with a `nop` to fill.
+#[cfg(windows)]
+const WAIT_NOPS: [&[u8]; 4] =
+    [&[0x0f, 0x1f, 0x00], &[0x0f, 0x1f, 0x40, 0x00], &[0xf3, 0x90, 0x90], &[0xf3, 0x90, 0x66, 0x90]];
+
+/// `LARP_MWAITX_PATCH=0` leaves every `monitorx` and `mwaitx` to the handler.
+#[cfg(windows)]
+pub(crate) fn wait_patch_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_MWAITX_PATCH").map_or(true, |v| v.trim() != "0"))
+}
+
+/// The aligned 16 bytes that hold `rip`, from `rip` on, read again in one load:
+/// [`replace_wait`] changes them in one store, and a copy byte by byte could
+/// hold some of the old instruction and some of the new.
+///
+/// # Safety
+/// `rip` is the faulting instruction's address.
+#[cfg(windows)]
+unsafe fn reread(rip: u64, bytes: &mut [u8; WINDOW]) {
+    let off = (rip & 15) as usize;
+    // SAFETY: the aligned 16 bytes lie in `Rip`'s page, which the processor
+    // fetched the instruction from.
+    let line: [u8; 16] =
+        unsafe { std::mem::transmute(std::arch::x86_64::_mm_load_si128((rip & !15) as *const _)) };
+    let n = (16 - off).min(WINDOW);
+    bytes[..n].copy_from_slice(&line[off..off + n]);
+}
+
+/// A `monitorx` or `mwaitx` (`code`, its bytes) at `at` replaced in place by
+/// what [`apply`] does for it, at its first fault, so that it never faults
+/// again: Intel's processors have neither, and the title's spin waits run them
+/// thousands of times a second, each a trip into Windows and back. Neither
+/// writes a register or a flag, and a wait may always end at once. Not where
+/// it lies over the end of its aligned 16 bytes, nor while another thread
+/// changes code: it is emulated then, and the next fault there tries again.
+///
+/// Adapted from Port Gellhorn (luannzin, GPL-3.0-or-later), its
+/// `LARP_MWAITX_PATCH`: 40.8 ms a frame against 41.9 on a Xeon E5-2680 v4.
+///
+/// # Safety
+/// `code` is the instruction at `at`, in the title's code, which stays mapped.
+#[cfg(windows)]
+unsafe fn replace_wait(at: u64, op: Op, code: &[u8]) -> bool {
+    use std::arch::x86_64::cmpxchg16b;
+    use std::sync::atomic::Ordering::{Acquire, Release, SeqCst};
+    let new = match (op, code.len()) {
+        (Op::Monitorx, 3) => WAIT_NOPS[0],
+        (Op::Monitorx, 4) => WAIT_NOPS[1],
+        (Op::Mwaitx, 3) => WAIT_NOPS[2],
+        (Op::Mwaitx, 4) => WAIT_NOPS[3],
+        _ => return false,
+    };
+    let off = (at & 15) as usize;
+    let n = code.len();
+    if off + n > 16 || !std::is_x86_feature_detected!("cmpxchg16b") || REPLACING.swap(true, Acquire) {
+        return false;
+    }
+    let word = (at & !15) as *mut u128;
+    let mut old = 0;
+    // SAFETY: the aligned 16 bytes lie in one page of mapped code, made
+    // writable for the store and given their protection back. The store is one
+    // locked instruction, so a thread running the code sees the old bytes or
+    // the new; the processor has it (asked above).
+    let done = unsafe {
+        let writable = VirtualProtect(word.cast(), 16, PAGE_EXECUTE_READWRITE, &mut old) != 0;
+        let mut done = false;
+        if writable {
+            let mut now = cmpxchg16b(word, 0, 0, SeqCst, SeqCst);
+            loop {
+                let mut bytes = now.to_le_bytes();
+                if bytes[off..off + n] != *code {
+                    break;
+                }
+                bytes[off..off + n].copy_from_slice(new);
+                let seen = cmpxchg16b(word, now, u128::from_le_bytes(bytes), SeqCst, SeqCst);
+                if seen == now {
+                    done = true;
+                    break;
+                }
+                now = seen;
+            }
+            VirtualProtect(word.cast(), 16, old, &mut old);
+            FlushInstructionCache(GetCurrentProcess(), word as *const _, 16);
+        }
+        done
+    };
+    REPLACING.store(false, Release);
+    if done {
+        static REPLACED: AtomicU64 = AtomicU64::new(0);
+        tracing::info!(
+            at = format_args!("{at:#x}"),
+            replaced = REPLACED.fetch_add(1, Relaxed) + 1,
+            "console instruction: {} replaced in place (LARP_MWAITX_PATCH)",
+            op.kind().0
+        );
+    }
+    done
 }
 
 #[cfg(windows)]
@@ -1413,5 +1537,49 @@ mod clzero_patch_tests {
             }
         }
         unsafe { VirtualFree(page as _, 0, MEM_RELEASE) };
+    }
+}
+
+#[cfg(all(test, windows))]
+mod wait_patch_tests {
+    use super::*;
+    use windows_sys::Win32::System::Memory::{MEM_RELEASE, MEM_RESERVE, VirtualAlloc, VirtualFree};
+
+    #[test]
+    fn spin_waits_are_replaced_at_their_first_fault_and_then_run() {
+        let cases: [(&[u8], &[u8]); 4] = [
+            (&[0x0f, 0x01, 0xfa], WAIT_NOPS[0]),
+            (&[0x67, 0x0f, 0x01, 0xfa], WAIT_NOPS[1]),
+            (&[0x0f, 0x01, 0xfb], WAIT_NOPS[2]),
+            // Over the end of its 16 bytes: emulated, and left as it is.
+            (&[0x0f, 0x01, 0xfb], &[0x0f, 0x01, 0xfb]),
+        ];
+        // SAFETY: memory of our own, written and run inside it; the contexts are ours.
+        unsafe {
+            let page = VirtualAlloc(std::ptr::null(), 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) as u64;
+            assert_ne!(page, 0);
+            for (k, (insn, new)) in cases.into_iter().enumerate() {
+                let at = page + 64 * k as u64 + if k == 3 { 14 } else { 0 };
+                let end = at + insn.len() as u64;
+                std::ptr::copy_nonoverlapping(insn.as_ptr(), at as *mut u8, insn.len());
+                *(end as *mut u8) = 0xc3;
+                let mut context: CONTEXT = std::mem::zeroed();
+                context.Rip = at;
+                context.Rax = 7;
+                assert_eq!(emulate(&mut context), -1);
+                assert_eq!((context.Rip, context.Rax), (end, 7));
+                assert_eq!(std::slice::from_raw_parts(at as *const u8, insn.len()), new);
+                assert_eq!(*(end as *const u8), 0xc3, "what follows stays");
+                if k < 3 {
+                    // A thread that faulted before the change goes on at it.
+                    context.Rip = at;
+                    assert_eq!(emulate(&mut context), -1);
+                    assert_eq!(context.Rip, at);
+                    let run: extern "system" fn() = std::mem::transmute(at);
+                    run();
+                }
+            }
+            VirtualFree(page as *mut _, 0, MEM_RELEASE);
+        }
     }
 }
