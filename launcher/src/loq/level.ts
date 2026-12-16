@@ -4,7 +4,7 @@ const key = 'loq.level'
 let level: Level = 'balanced'
 try {
   const saved = localStorage.getItem(key)
-  if (saved === 'lightest' || saved === 'smooth' || saved === 'city') level = saved
+  if (saved === 'lightest' || saved === 'smooth' || saved === 'city' || saved === 'beauty') level = saved
 } catch { /* session only */ }
 
 export function storedLevel(): Level { return level }

@@ -180,3 +180,11 @@ Só o programa pronto, sem código. O repositório não abriu daqui. Nada foi co
 O nosso motor vem da mesma base. As trocas de shader dele são 157 arquivos, contra 182 nossos, em
 outra versão: não são intercambiáveis. Opções citadas no programa e ausentes no nosso, a estudar se
 o código aparecer: `LARP_OPT_SKIP_UNTOUCHED_LISTS`, `LARP_OPT_COPY_BATCH`, `LARP_OPT_LIST_REUSE`, `LARP_COPY_MEMO`.
+
+### Nível Bonito (2.5.1), em teste
+- Relato do jogador na 2.5.0: imagem ruim (árvores, cores, personagem) e algumas travadas. Sem registro da partida ainda.
+- Base: nas cinco partidas com registro, a espera pela placa nos engasgos foi 0 ms (p50 e p90), inclusive desenhando em
+  1280x720. O Cidade baixava a imagem sem ganhar FPS com isso.
+- Mudança: saída de 1920x1080 com desenho de 960x544, texturas um nível acima, luz média, árvores, cabelo, partículas e
+  marcas no padrão do jogo. Pessoas, carros e sombras continuam no mínimo.
+- Risco: memória de vídeo. O pico do Cidade já foi 5330 de 5152 MB.

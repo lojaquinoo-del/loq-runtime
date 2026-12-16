@@ -4,7 +4,7 @@ type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget'
 export interface Edit { launch: Partial<Pick<LaunchOptions, LaunchKey>>; settings: Values }
 export interface Change { key: string; kind: 'launch' | 'setting'; from: string | number | null; to: string | number | null }
 
-export type Level = 'balanced' | 'lightest' | 'smooth' | 'city'
+export type Level = 'balanced' | 'lightest' | 'smooth' | 'city' | 'beauty'
 export type Tier = 'low' | 'mid'
 
 // VODKA marks these as untested. Values come from a configuration published by
@@ -37,6 +37,21 @@ const CITY_LOW: Values = {
 // of 5.0, and 13 FPS at 7400 draws a frame against 28 FPS at 2800.
 const CITY_DRAW = '30%'
 const CITY_STREAM = 850
+
+// In every drop logged on the LOQ, with a 1280x720 drawing too, the wait for the
+// card was 0 ms: the CPU is what fills up. So City's picture was lowered for no
+// FPS. This gives back what the card draws and keeps what spares the CPU: few
+// draws, people, cars and shadow casters. Not yet measured in a game.
+const BEAUTY: Values = {
+  upscaler_mode: 'performance', // 960x544 for a 1920x1080 output, not 848x480 for 1280x720
+  texture_detail: '1 level down',
+  lighting_quality: 'medium',
+  tree_quality: 'default',
+  hair_simulation_quality: 'default',
+  decal_quality: 'default',
+  particle_quality: 'default',
+  draw_scale: '40%',
+}
 
 // Coming back from the lightest level must also undo its engine settings.
 const ENGINE_DEFAULT = Object.fromEntries(Object.keys({ ...ENGINE_LOW, ...CITY_LOW }).map(key => [key, 'default']))
@@ -103,10 +118,11 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
   const light = level !== 'balanced'
   Object.assign(settings, ENGINE_DEFAULT)
   if (light) Object.assign(settings, ENGINE_LOW, { draw_scale: '50%', crowd_density: '40%', traffic_density: '40%' })
-  if (level === 'city') Object.assign(settings, CITY_LOW, { draw_scale: CITY_DRAW, crowd_density: '25%', traffic_density: '25%' })
+  if (level === 'city' || level === 'beauty') Object.assign(settings, CITY_LOW, { draw_scale: CITY_DRAW, crowd_density: '25%', traffic_density: '25%' })
   if (light) settings.upscaler_mode = 'quality'
+  if (level === 'beauty') Object.assign(settings, BEAUTY)
   if (level === 'smooth') Object.assign(settings, smoothSettings(hw!))
-  return { launch: { ...LOQ_PROFILE.launch, ...(light ? { resolution: '1280x720' } : {}),
+  return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
     streamBudget: tier === 'mid' ? null : level === 'city' ? CITY_STREAM : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
 }
 
@@ -118,6 +134,9 @@ const COARSE = '2 levels down'
 export const FULL_TREES: Values = { lod_scale: '0.75', small_cull_threshold: '0' }
 export function withPicture(profile: Edit | null, value: (key: string) => string): Edit | null {
   if (!profile) return null
+  // The better picture has its own choices. They come in and go out with it.
+  const own = BEAUTY.lighting_quality
+  if (profile.settings.lighting_quality === own || value('lighting_quality') === own) return profile
   const kept: Values = {}
   if (value('upscaler_mode') === SHARP) kept.upscaler_mode = SHARP
   if (value('texture_detail') === FINER && profile.settings.texture_detail === COARSE) kept.texture_detail = FINER
