@@ -337,3 +337,7 @@ Se ainda piscar: LARP_LIGHTING_SPLIT e LARP_P11_SPLIT já vêm desligados na 0.7
 refaz os shaders. O motor oficial não tem as correções, então a escolha dele volta desligada. Volta: `referencia/fps-2.12.0`.
 Também na 2.14.0: em placa de menos de 6 GB de orçamento, passar até 768 MB dele para a pressão no nível 3 (tira um nível das texturas
 próximas, não dois). E a "Meta 30 FPS": DLSS Equilibrado, objetos 70%, pessoas e carros 50%, Series S. Nada disso foi medido ainda.
+
+### 2.14.1: botões do Laboratório independentes
+Mais FPS, Meta 30 FPS e Imagem mais nítida gravam o mesmo `upscaler_mode`, e um desligava o outro. `loq/switches.ts` guarda cada botão e os
+ajustes de base e calcula o resultado de todos juntos. Motor igual ao da 2.14.0.

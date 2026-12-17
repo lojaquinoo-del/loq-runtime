@@ -4,8 +4,8 @@ import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
-import { storedStep, toggleStep } from '../loq/faster'
-import { FINER, FULL_TREES, isFaster, isGoal, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
+import { pressSwitch, switches } from '../loq/faster'
+import { FINER, FULL_TREES, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
 import {
   History, WINDOW_SECONDS, percentages, runs,
   type Machine, type Metric, type Reading, type Sample, type Status,
@@ -434,12 +434,8 @@ function labCard(): string {
   const tidied = (s: Session) => !s.settings.includes('texture_tidying=off')
   const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
   const limit = (s: Session) => ({ cap: l('FPS limit', 'Limite de FPS'), gpu: l('Card', 'Placa'), cpu: l('CPU', 'Processador') })[limitedBy(s)!] ?? '—'
-  const sharp = settingValue('upscaler_mode') === SHARP
-  const faster = isFaster(state.config, settingValue)
-  // Already that light by the player's own choice: there is nothing to take away or to give back.
-  const goal = isGoal(state.config, settingValue)
-  const offerGoal = state.hardware?.vendorId === 0x10de && (!goal || !!parseUndo(storedStep('goal')))
-  const offerFaster = state.hardware?.vendorId === 0x10de && (!faster || !!parseUndo(storedStep('faster')))
+  const { faster, goal, seriesX, sharp } = switches()
+  const offerFaster = state.hardware?.vendorId === 0x10de
   const finer = settingValue('texture_detail') === FINER
   const spread = state.config.launch.moreTranslators
   const turbo = state.config.launch.officialEngine && !state.config.launch.autopilot && !auto
@@ -458,10 +454,10 @@ function labCard(): string {
     <div class="pilot-row"><div><b>${esc(l('More FPS on Series X', 'Mais FPS no Series X'))}</b>
     <p class="profile-note">${esc(l('Keeps the light choices above and plays as Series X, which asks for more video memory and can lower the FPS. Off, it plays as Series S.',
       'Mantém as escolhas leves do Mais FPS e joga como Series X, que pede mais memória de vídeo e pode baixar o FPS. Desligado, joga como Series S.'))}</p></div>
-    <button type="button" class="btn sm${state.config.launch.console === 'series-x' ? ' primary' : ''}" id="loq-faster-x" data-loq="faster-x" aria-pressed="${state.config.launch.console === 'series-x'}">${esc(state.config.launch.console === 'series-x' ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}` : ''}
-    ${offerGoal ? `<div class="pilot-row"><div><b>${esc(l('30 FPS goal', 'Meta 30 FPS'))}</b>
-    <p class="profile-note">${esc(l('Goes further than More FPS: DLSS Balanced, objects at 70%, people and cars at 50%, on Series S. Textures, trees and light are not touched. The picture gets softer and the streets emptier. It aims at 30 FPS but does not promise it. Press again to go back. Takes effect the next time you play.',
-      'Vai além do Mais FPS: DLSS em Equilibrado, objetos em 70%, pessoas e carros em 50%, no Series S. Não mexe em texturas, árvores e luz. A imagem fica mais suave e as ruas mais vazias. Busca os 30 FPS, mas não garante. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${seriesX ? ' primary' : ''}" id="loq-faster-x" data-loq="faster-x" aria-pressed="${seriesX}">${esc(seriesX ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}` : ''}
+    ${offerFaster ? `<div class="pilot-row"><div><b>${esc(l('30 FPS goal', 'Meta 30 FPS'))}</b>
+    <p class="profile-note">${esc(l('Works with or without More FPS: DLSS Balanced, objects at 70%, people and cars at 50%. Textures, trees and light are not touched. The picture gets softer and the streets emptier. It aims at 30 FPS but does not promise it. Press again to go back. Takes effect the next time you play.',
+      'Funciona junto com o Mais FPS ou sozinha: DLSS em Equilibrado, objetos em 70%, pessoas e carros em 50%. Não mexe em texturas, árvores e luz. A imagem fica mais suave e as ruas mais vazias. Busca os 30 FPS, mas não garante. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${goal ? ' primary' : ''}" id="loq-goal" data-loq="goal" aria-pressed="${goal}">${esc(goal ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}
     <div class="pilot-row${sharing || offerFaster ? '' : ' lab-first'}"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
     <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. It turns itself off after the game.',
@@ -485,8 +481,8 @@ function labCard(): string {
       'Texturas do cenário um nível acima. Custa memória de vídeo, e pouco do processador. Se a memória encher, o motor baixa sozinho as texturas distantes. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${finer ? ' primary' : ''}" id="loq-finer" data-loq="finer" aria-pressed="${finer}">${esc(finer ? l('On', 'Ligadas') : l('Off', 'Desligadas'))}</button></div>
     <div class="pilot-row"><div><b>${esc(l('Sharper picture', 'Imagem mais nítida'))}</b>
-    <p class="profile-note">${esc(l('Renders every pixel of the output instead of enlarging a smaller picture. Trees, wires and edges should look cleaner. It needs more of the card and of its memory, so try it outside the city first. Takes effect the next time you play.',
-      'Desenha todos os pontos da imagem em vez de ampliar uma imagem menor. Árvores, fios e bordas devem ficar mais limpos. Exige mais da placa e da memória dela, então teste primeiro fora da cidade. Vale a partir da próxima partida.'))}</p></div>
+    <p class="profile-note">${esc(l('Renders every pixel of the output instead of enlarging a smaller picture. Trees, wires and edges should look cleaner. It needs more of the card and of its memory, so try it outside the city first. It can stay on with More FPS and the 30 FPS goal, but it takes back much of what they gain. Takes effect the next time you play.',
+      'Desenha todos os pontos da imagem em vez de ampliar uma imagem menor. Árvores, fios e bordas devem ficar mais limpos. Exige mais da placa e da memória dela, então teste primeiro fora da cidade. Pode ficar junto com o Mais FPS e a Meta 30 FPS, mas tira boa parte do ganho deles. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${sharp ? ' primary' : ''}" id="loq-sharp" data-loq="sharp" aria-pressed="${sharp}">${esc(sharp ? l('On', 'Ligada') : l('Off', 'Desligada'))}</button></div>
     <div class="pilot-row"><div><b>${esc(l('Texture tidying', 'Arrumação de texturas'))}</b>
     <p class="profile-note">${esc(l('The engine moves textures around in the video memory to free space. Pausing may reduce freezes, or fill the memory sooner. Play the same route once each way and compare below. Takes effect the next time you play.',
@@ -665,23 +661,22 @@ export const dashboardPage: Page = {
         el('loq-finer')?.focus()
       }
       if (action === 'faster') {
-        toggleStep('faster')
+        pressSwitch('faster')
         draw('loq-lab', labCard())
         el('loq-faster')?.focus()
       }
       if (action === 'goal') {
-        toggleStep('goal')
+        pressSwitch('goal')
         draw('loq-lab', labCard())
         el('loq-goal')?.focus()
       }
       if (action === 'faster-x') {
-        const x = state.config.launch.console === 'series-x'
-        applyPreset({ launch: { console: x ? 'series-s' : 'series-x' }, settings: {} }, x ? 'Series S' : 'Series X')
+        pressSwitch('seriesX')
         draw('loq-lab', labCard())
         el('loq-faster-x')?.focus()
       }
       if (action === 'sharp') {
-        applyPreset({ launch: {}, settings: { upscaler_mode: settingValue('upscaler_mode') === SHARP ? 'quality' : SHARP } }, l('Sharper picture', 'Imagem mais nítida'))
+        pressSwitch('sharp')
         draw('loq-lab', labCard())
         el('loq-sharp')?.focus()
       }

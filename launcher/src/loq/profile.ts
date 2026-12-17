@@ -148,35 +148,6 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
 
 /** What the lab turns on is the player's choice, so a level leaves it alone: the output's full size, and textures one level finer. */
 export const SHARP = 'native'
-/**
- * The heaviest choices come down to what a 6 GB card was made for: Series S
- * instead of Series X, objects detailed at 100% instead of 125%, DLSS Quality
- * instead of drawing every point, and one generated picture. It never raises
- * anything. Textures, trees, light and people stay. The picture does change.
- */
-export function fasterEdit(value: (key: string) => string): Edit {
-  const settings: Record<string, string> = { upscaler: 'dlss', frame_generation: '2x' }
-  if (!['quality', 'balanced', 'performance', 'ultra performance'].includes(value('upscaler_mode'))) settings.upscaler_mode = 'quality'
-  if (parseFloat(value('draw_scale')) > 100) settings.draw_scale = '100%'
-  return { launch: { console: 'series-s', dlssPreset: 'default' }, settings }
-}
-/** Either console: the player may take the other light choices to Series X. */
-export const isFaster = (config: Config, value: (key: string) => string): boolean =>
-  profileChanges(config, value, fasterEdit(value)).every(change => change.key === 'console')
-/**
- * A step past More FPS, for the 30 FPS goal: fewer points drawn, fewer objects,
- * people and cars, which spares the card, the CPU and the heat. Textures, trees
- * and light stay. Like More FPS, it never raises anything.
- */
-export function goalEdit(value: (key: string) => string): Edit {
-  const edit = fasterEdit(value)
-  if (!['balanced', 'performance', 'ultra performance'].includes(value('upscaler_mode'))) edit.settings.upscaler_mode = 'balanced'
-  for (const [key, most] of [['draw_scale', 70], ['crowd_density', 50], ['traffic_density', 50]] as const) {
-    if (!(parseFloat(value(key)) <= most)) edit.settings[key] = most + '%'
-  }
-  return edit
-}
-export const isGoal = (config: Config, value: (key: string) => string): boolean => !profileChanges(config, value, goalEdit(value)).length
 /** A 6 GB card drawing every point or objects past 100%: both real games like this stayed at 8 to 14 FPS. */
 export const isHeavy = (value: (key: string) => string): boolean =>
   value('upscaler_mode') === SHARP || parseFloat(value('draw_scale')) > 100

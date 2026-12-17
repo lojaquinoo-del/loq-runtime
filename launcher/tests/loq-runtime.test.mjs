@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { fasterEdit, FULL_TREES, goalEdit, isFaster, isGoal, isHeavy, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
+import { FULL_TREES, isHeavy, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
+import { current, fromOld, parseSaved, press } from '../src/loq/switches.ts'
 import { causes, limitedBy, perMinute, reportText, testDone, verdict } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
@@ -212,36 +213,78 @@ test('the sharper picture stays when a level is applied', () => {
   assert.equal(city.settings.upscaler_mode, 'quality')
 })
 
-test('more FPS lowers only the heaviest choices, never raises one, and goes back', () => {
-  const was = { upscaler: 'dlss', upscaler_mode: 'native', frame_generation: '4x', draw_scale: '125%', texture_detail: 'full', lod_scale: '0.75' }
-  const config = { launch: { dlssPreset: 'M', console: 'series-x' } }
-  const value = key => was[key]
-  assert.equal(isFaster(config, value), false)
-  const edit = fasterEdit(value)
-  const changes = profileChanges(config, value, edit)
-  assert.deepEqual(changes.map(c => c.key).sort(), ['console', 'dlssPreset', 'draw_scale', 'frame_generation', 'upscaler_mode'])
-  const undo = parseUndo(JSON.stringify(undoFor(changes)))
-  assert.deepEqual(undo, { launch: { dlssPreset: 'M', console: 'series-x' }, settings: { upscaler_mode: 'native', frame_generation: '4x', draw_scale: '125%' } })
-  const now = { ...was, ...edit.settings }
-  assert.equal(isFaster({ launch: edit.launch }, key => now[key]), true)
-  assert.equal(isFaster({ launch: { ...edit.launch, console: 'series-x' } }, key => now[key]), true)
-  const light = { ...was, upscaler_mode: 'performance', draw_scale: '50%', frame_generation: '2x' }
-  assert.equal('upscaler_mode' in fasterEdit(key => light[key]).settings || 'draw_scale' in fasterEdit(key => light[key]).settings, false)
+const HEAVY = { upscaler: 'dlss', upscaler_mode: 'native', frame_generation: '4x', draw_scale: '125%', texture_detail: 'full' }
+function lab(settings = HEAVY, launch = { console: 'series-x', dlssPreset: 'M' }) {
+  const now = { ...settings }
+  const config = { launch: { ...launch } }
+  const value = key => now[key] ?? 'default'
+  let saved = null
+  return {
+    now, config, value, on: () => current(saved, config, value).on, load: to => { saved = to },
+    press(which) {
+      const next = press(saved, config, value, which)
+      saved = parseSaved(JSON.stringify(next.saved))
+      Object.assign(config.launch, next.edit.launch)
+      for (const [key, to] of Object.entries(next.edit.settings)) to === 'default' ? delete now[key] : now[key] = to
+      return next.edit
+    },
+  }
+}
+
+test('More FPS lowers only the heaviest choices and goes back', () => {
+  const l = lab()
+  l.press('sharp')
+  l.press('faster')
+  assert.deepEqual([l.config.launch.console, l.now.upscaler_mode, l.now.frame_generation, l.now.draw_scale, l.now.texture_detail], ['series-s', 'quality', '2x', '100%', 'full'])
+  l.press('faster')
+  assert.deepEqual([l.config.launch, l.now.frame_generation, l.now.draw_scale], [{ console: 'series-x', dlssPreset: 'M' }, '4x', '125%'])
+  const light = lab({ upscaler: 'dlss', upscaler_mode: 'performance', frame_generation: '2x', draw_scale: '50%' }, { console: 'series-s', dlssPreset: 'default' })
+  assert.deepEqual(light.press('faster'), { launch: {}, settings: {} })
+  assert.equal(light.on().faster, true)
 })
 
-test('the 30 FPS goal goes past More FPS, never raises a choice, and goes back', () => {
-  const was = { upscaler: 'dlss', upscaler_mode: 'native', frame_generation: '2x', draw_scale: '125%', crowd_density: 'default', traffic_density: '40%', texture_detail: 'full' }
-  const config = { launch: { dlssPreset: 'default', console: 'series-s' } }
-  const edit = goalEdit(key => was[key])
-  assert.deepEqual(edit.settings, { upscaler: 'dlss', frame_generation: '2x', upscaler_mode: 'balanced', draw_scale: '70%', crowd_density: '50%' })
-  const now = { ...was, ...edit.settings }
-  assert.equal(isGoal(config, key => was[key]), false)
-  assert.equal(isGoal(config, key => now[key]), true)
-  assert.equal(isFaster(config, key => now[key]), true)
-  const undo = parseUndo(JSON.stringify(undoFor(profileChanges(config, key => was[key], edit))))
-  assert.deepEqual(undo.settings, { upscaler_mode: 'native', draw_scale: '125%', crowd_density: 'default' })
-  const light = { ...now, upscaler_mode: 'performance', draw_scale: '50%', crowd_density: '25%', traffic_density: '25%' }
-  assert.equal(isGoal(config, key => light[key]), true)
+test('no Lab switch ever changes another one, in any order', () => {
+  const names = ['faster', 'goal', 'sharp', 'seriesX']
+  for (const start of [HEAVY, { ...HEAVY, upscaler_mode: 'quality', draw_scale: '60%', crowd_density: '25%' }, {}]) {
+    let seed = 7
+    const l = lab(start)
+    for (let i = 0; i < 400; i++) {
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      // Series X has a switch only while More FPS is on.
+      const which = names[Math.floor(seed / 65536) % (l.on().faster ? 4 : 3)]
+      const before = l.on()
+      l.press(which)
+      const after = l.on()
+      for (const name of ['faster', 'goal', 'sharp']) assert.equal(after[name], name === which ? !before[name] : before[name], `${i}: ${which} changed ${name}`)
+    }
+    for (const name of ['faster', 'goal', 'sharp']) if (l.on()[name]) l.press(name)
+    for (const key of ['draw_scale', 'crowd_density', 'traffic_density', 'frame_generation', 'upscaler']) assert.equal(l.value(key), start[key] ?? 'default', key)
+    assert.deepEqual(l.config.launch, { console: 'series-x', dlssPreset: 'M' })
+  }
+})
+
+test('all three on keep the sharp picture with the light choices, and choices made elsewhere are kept', () => {
+  const l = lab({ ...HEAVY, upscaler_mode: 'quality' })
+  for (const name of ['faster', 'goal', 'sharp']) l.press(name)
+  assert.deepEqual([l.now.upscaler_mode, l.now.draw_scale, l.now.crowd_density, l.config.launch.console], ['native', '70%', '50%', 'series-s'])
+  l.now.frame_generation = 'off'
+  l.press('faster')
+  assert.equal(l.now.frame_generation, 'off')
+  assert.deepEqual([l.on().goal, l.on().sharp, l.now.draw_scale], [true, true, '70%'])
+})
+
+test('the buttons of 2.14.0 come over with what they were to give back', () => {
+  const l = lab({ ...HEAVY, upscaler_mode: 'native', frame_generation: '2x', draw_scale: '70%', crowd_density: '50%', traffic_density: '50%' }, { console: 'series-s', dlssPreset: 'default' })
+  const faster = JSON.stringify({ launch: { console: 'series-x' }, settings: { upscaler_mode: 'native', draw_scale: '125%' } })
+  const goal = JSON.stringify({ launch: {}, settings: { upscaler_mode: 'quality', draw_scale: '100%', crowd_density: 'default', traffic_density: 'default' } })
+  l.load(fromOld(faster, goal, l.config, l.value))
+  assert.deepEqual(l.on(), { faster: true, goal: true, seriesX: false, sharp: true })
+  l.press('goal')
+  assert.deepEqual([l.now.draw_scale, l.value('crowd_density'), l.on().faster, l.on().sharp], ['100%', 'default', true, true])
+  l.press('faster')
+  assert.deepEqual([l.now.draw_scale, l.config.launch.console], ['125%', 'series-x'])
+  assert.equal(fromOld(null, null, l.config, l.value), null)
+  assert.equal(parseSaved('{"base":{}}'), null)
 })
 
 test('a hot card far under its power, and a game on battery, are told first', () => {
