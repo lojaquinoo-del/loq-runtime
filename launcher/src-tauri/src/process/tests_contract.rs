@@ -39,6 +39,7 @@ type Env = BTreeMap<&'static str, &'static str>;
 fn basic() -> Env {
     Env::from([
         ("LARP_LOG", "info"),
+        ("LARP_PINGPONG_EXCHANGE", "0"),
         ("NO_COLOR", "1"),
         ("LARP_CACHE_DIR", "@/warm cache"),
         ("LARP_DATA_DIR", "@/profile"),

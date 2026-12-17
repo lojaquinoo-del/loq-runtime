@@ -113,6 +113,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_MIP_BIAS",
     "LARP_KEPT_MIPS_MB",
     "LARP_DSTORAGE_CACHE_GB",
+    "LARP_PINGPONG_EXCHANGE",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -182,6 +183,10 @@ pub(super) fn build(
     if kind == Kind::Profile {
         return Ok(child);
     }
+    // Test 1 (skuza-oss/vodka #2835): the Wave64 lane exchange in alternating
+    // banks duplicates reflections on NVIDIA. Part of the translation's key, so
+    // the preparation and the game must get the same value.
+    child.env("LARP_PINGPONG_EXCHANGE", "0");
 
     #[cfg(windows)]
     config::validate_path("gameDir", &paths.game_dir)?;

@@ -172,6 +172,9 @@ impl Runner {
                 kind.label(),
                 config.paths.larp_exe.display()
             ));
+            if kind != Kind::Profile {
+                output.note("Teste 1 ativo: LARP_PINGPONG_EXCHANGE=0");
+            }
             let mut result = runner.ensure_direct3d(kind, &root, &mut output).map(|_| None);
             if result.is_ok() {
                 #[cfg(windows)]
