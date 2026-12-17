@@ -404,9 +404,14 @@ impl<H: Clone> ReuseSlabs<H> {
         }
         counts.kept.fetch_add(capacity, Relaxed);
         book.published = true;
+        // A root constant buffer view has no size and is taken as 64 KiB
+        // (`crate::draw`), and a page slot ends within pages of its copy's
+        // last byte: a heap of page slots leaves its last 64 KiB unused, so
+        // that such a view of any of its copies ends inside the heap.
+        let usable = if pages { capacity - ALIGN } else { capacity };
         heaps.push(ReuseHeap {
-            id: crate::host::fresh_id(), heap, size: capacity, zeroed_hwm: 0,
-            free: BTreeMap::new(), live_bytes: 0, free_bytes: capacity,
+            id: crate::host::fresh_id(), heap, size: usable, zeroed_hwm: 0,
+            free: BTreeMap::new(), live_bytes: 0, free_bytes: usable,
             empty_since: None, _book: book,
         });
         place(heaps)
@@ -1358,14 +1363,34 @@ mod tests {
         let more = slot(slabs, PoolKind::Owned, ALIGN + PAGE);
         assert_eq!((more.heap_id, more.offset, more.bytes, more.pages), (line.heap_id, ALIGN, 2 * ALIGN, false));
         assert_eq!(slabs.counts.kept.load(Relaxed), 8 * ALIGN);
-        // With the page heap full, a freed page is the one reused, after a clear.
-        let fill = [15, 15, 15, 1].map(|n| slot(slabs, PoolKind::Owned, n * PAGE));
+        // The page heap is full 64 KiB short of its end: a view taken as
+        // 64 KiB at its last copy ends inside the heap. A freed page is then
+        // the one reused, after a clear.
+        let fill = [15, 14, 1].map(|n| slot(slabs, PoolKind::Owned, n * PAGE));
         assert!(fill.iter().all(|s| s.heap_id == id));
-        assert_eq!(fill[3].offset + fill[3].bytes, 4 * ALIGN);
+        assert_eq!(fill[2].offset + fill[2].bytes, 3 * ALIGN);
         drop(copies.remove(3));
         let again = slot(slabs, PoolKind::Owned, PAGE);
         assert_eq!((again.heap_id, again.offset, again.needs_zero), (id, 3 * PAGE, true));
         assert_eq!(slabs.counts.kept.load(Relaxed), 8 * ALIGN);
+    }
+
+    #[test]
+    fn a_heap_of_page_slots_leaves_its_last_64_kib_unused() {
+        let slabs = reusable(|| false);
+        slabs.pages.store(true, Relaxed);
+        let pages = 3 * ALIGN / PAGE;
+        let held: Vec<_> = (0..pages).map(|_| slot(slabs, PoolKind::Owned, PAGE)).collect();
+        assert!(held.iter().all(|s| s.heap_id == held[0].heap_id && s.offset + ALIGN <= 4 * ALIGN));
+        assert_eq!(held.last().map(|s| s.offset + s.bytes), Some(3 * ALIGN));
+        // The next page goes to another heap, not to the last 64 KiB.
+        let next = slot(slabs, PoolKind::Owned, PAGE);
+        assert_ne!(next.heap_id, held[0].heap_id);
+        assert_eq!(next.offset, 0);
+        // Slots on 64 KiB use their heap to its end, as before.
+        let lines: Vec<_> = (0..4).map(|_| slot(slabs, PoolKind::Owned, ALIGN)).collect();
+        assert!(lines.iter().all(|s| s.heap_id == lines[0].heap_id));
+        assert_eq!(lines[3].offset + lines[3].bytes, 4 * ALIGN);
     }
 
     #[test]
