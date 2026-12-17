@@ -93,27 +93,27 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
   for (const key of Object.keys(city.settings)) assert.ok(source.includes(`key: "${key}"`) || source.includes(`untested("${key}"`), key)
 })
 
-test('Better picture raises what the card draws and keeps what spares the CPU', () => {
+test('Better picture keeps the full distance on this app engine, and Photo is the approved picture', () => {
   const loq = card('NVIDIA GeForce RTX 4050 Laptop GPU', 6)
-  const city = profileFor(loq, 'city'), beauty = profileFor(loq, 'beauty')
-  assert.deepEqual(beauty.launch, { ...city.launch, resolution: '1920x1080', autopilot: false, dlssPreset: 'M' })
-  for (const key of ['crowd_density', 'traffic_density', 'directional_shadow_quality', 'local_shadow_quality', 'bvh_quality']) assert.equal(beauty.settings[key], city.settings[key])
-  assert.deepEqual([beauty.settings.texture_detail, beauty.settings.tree_quality, beauty.settings.lighting_quality], ['1 level down', 'default', 'medium'])
-  assert.equal(withPicture(beauty, () => 'native'), beauty)
-  assert.equal(withPicture(city, key => beauty.settings[key]).settings.texture_detail, '2 levels down')
-  // Each way round, nothing of the other level stays.
-  const keys = level => Object.keys(level.settings).filter(key => key !== 'frame_generator').sort() // Only read while it generates.
-  assert.deepEqual(keys(beauty), keys(city))
-  assert.deepEqual([beauty.settings.upscaler, beauty.settings.draw_scale, beauty.settings.frame_rate, beauty.settings.frame_generation], ['dlss', '50%', '60', '2x'])
-  assert.equal(city.settings.frame_generation, 'off')
-  // Its autopilot and DLSS model go out with it, and only with it.
-  const left = withPicture(city, key => beauty.settings[key]).launch
-  assert.deepEqual([left.autopilot, left.dlssPreset], [true, 'default'])
-  assert.ok(!('autopilot' in withPicture(city, key => city.settings[key]).launch))
+  const city = profileFor(loq, 'city'), beauty = profileFor(loq, 'beauty'), photo = profileFor(loq, 'photo')
+  assert.deepEqual(beauty.launch, { ...city.launch, resolution: '1920x1080', autopilot: false, officialEngine: false, dlssPreset: 'default' })
+  assert.deepEqual(photo.launch, beauty.launch)
+  const look = level => ['upscaler_mode', 'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density', 'frame_generation', 'motion_blur', 'lighting_quality'].map(key => level.settings[key])
+  assert.deepEqual(look(beauty), ['quality', '1 level down', '100%', '65%', '65%', '2x', 'default', 'medium'])
+  assert.deepEqual(look(photo), ['native', 'full', '125%', '100%', '100%', '2x', 'default', 'medium'])
+  for (const level of [beauty, photo]) {
+    assert.equal(withPicture(level, () => 'native'), level)
+    const undo = undoFor(profileChanges({ launch: { ...city.launch, autopilot: true, dlssPreset: 'M', officialEngine: true } }, key => city.settings[key] ?? 'off', level))
+    assert.equal(undo.launch.officialEngine, true)
+    assert.deepEqual(parseUndo(JSON.stringify(undo)), undo)
+    const left = withPicture(city, key => level.settings[key])
+    assert.deepEqual([left.launch.autopilot, left.launch.dlssPreset, left.settings.texture_detail], [true, 'default', '2 levels down'])
+  }
+  assert.equal(isHeavy(key => beauty.settings[key]), false)
+  assert.equal(isHeavy(key => photo.settings[key]), true)
   for (const old of [card('NVIDIA GeForce RTX 3050', 6), card('Radeon RX 7600', 8, 0x1002)]) assert.ok(!('dlssPreset' in profileFor(old, 'beauty').launch))
-  const undo = undoFor(profileChanges({ launch: { ...city.launch, autopilot: true, dlssPreset: 'default' } }, key => city.settings[key], beauty))
-  assert.deepEqual([undo.launch.autopilot, undo.launch.dlssPreset], [true, 'default'])
-  assert.deepEqual(parseUndo(JSON.stringify(undo)), undo)
+  const source = readFileSync(new URL('../../crates/larp-game/src/settings.rs', import.meta.url), 'utf8')
+  for (const key of Object.keys(photo.settings)) assert.ok(source.includes(`key: "${key}"`) || source.includes(`untested("${key}"`), key)
 })
 
 test('the session report only blames what was measured', () => {

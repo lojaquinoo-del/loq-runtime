@@ -341,3 +341,10 @@ próximas, não dois). E a "Meta 30 FPS": DLSS Equilibrado, objetos 70%, pessoas
 ### 2.14.1: botões do Laboratório independentes
 Mais FPS, Meta 30 FPS e Imagem mais nítida gravam o mesmo `upscaler_mode`, e um desligava o outro. `loq/switches.ts` guarda cada botão e os
 ajustes de base e calcula o resultado de todos juntos. Motor igual ao da 2.14.0.
+
+### Sessão 2.14.1 (15:32 a 17:12) e 2.15.0: mistura de ajustes
+Perfil Bonito antigo (objetos 50%, pessoas e carros 25%) + Imagem mais nítida (nativo) + motor oficial ligado. Média 14,3 FPS, 4.854 objetos,
+pico 6360 MB, cheia em 92%, calor em 97% das leituras, placa a 1.794 MHz (2.409 na 2.12.0), nível 4. Sem as correções da 2.14, que são
+do motor próprio. A imagem caiu contra a aprovada por objetos 125 -> 50, pessoas 100 -> 25 e texturas full -> um nível abaixo.
+2.15.0: Bonito vira DLSS Qualidade, objetos 100%, pessoas e carros 65%, motor próprio; "Fotos" repete a imagem aprovada no Series S; aviso
+ao lado do Jogar aplica o Bonito em um clique. Motor igual ao da 2.14.0, ainda sem partida longa medida.

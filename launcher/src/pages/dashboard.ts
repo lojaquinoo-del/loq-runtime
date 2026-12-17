@@ -4,7 +4,7 @@ import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
-import { pressSwitch, switches } from '../loq/faster'
+import { drawHeavyHint, forgetSwitches, onFix, pressSwitch, switches } from '../loq/faster'
 import { FINER, FULL_TREES, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
 import {
   History, WINDOW_SECONDS, percentages, runs,
@@ -182,6 +182,8 @@ function changeLabel({ key }: Change): string {
   if (key === 'console') return t('Console profile')
   if (key === 'dlssInt8') return 'DLSS INT8'
   if (key === 'autopilot') return l('Autopilot', 'Piloto automático')
+  if (key === 'officialEngine') return l('Official engine (turbo)', 'Motor oficial (turbo)')
+  if (key === 'dlssPreset') return l('DLSS model', 'Modelo do DLSS')
   if (key === 'streamBudget') return l('Streaming limit', 'Limite de streaming de texturas')
   return t(state.definitions.get(key)?.label ?? key)
 }
@@ -216,7 +218,7 @@ function profileCard(): string {
   const option = (id: Level, label: string) =>
     `<button type="button" class="seg-btn" role="radio" id="level-${id}" data-loq-level="${id}" aria-checked="${storedLevel() === id}">${esc(label)}</button>`
   const levels = `<div class="segmented profile-levels" role="radiogroup" aria-label="${esc(l('Profile level', 'Nível do perfil'))}">
-    ${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('city', l('City', 'Cidade'))}${option('beauty', l('Better picture', 'Bonito'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
+    ${option('beauty', l('Better picture', 'Bonito'))}${option('photo', l('Photo', 'Fotos'))}${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('city', l('City', 'Cidade'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
   const about = storedLevel() === 'balanced'
     ? l('Start here. Full HD output, 30 FPS limit and less load on the card and the CPU.',
       'Comece por este. Imagem em Full HD, limite de 30 FPS e menos carga na placa e no processador.')
@@ -224,8 +226,11 @@ function profileCard(): string {
     ? l('Aims for more FPS on screen. 720p output, up to 40 real FPS and one generated frame between each pair. Controls respond a little later and it uses about 0.45 GB more video memory. Use it only if Lightest already holds 30 FPS.',
       'Busca mais FPS na tela. Imagem em 720p, até 40 FPS reais e um quadro gerado entre cada dois. O controle responde um pouco mais devagar e usa cerca de 0,45 GB a mais de memória de vídeo. Use só se o Mais leve já segurar 30 FPS.')
     : storedLevel() === 'beauty'
-    ? l('City, with a better picture: Full HD output with the DLSS or FSR of your card, finer textures, better trees, and roads and objects detailed further away. Generates one frame between each pair. The autopilot stays off, so the distance does not drop during the game. People, cars and shadows stay reduced. It uses more video memory. Go back to City if it stutters.',
-      'O Cidade com imagem melhor: saída em Full HD com o DLSS ou o FSR da sua placa, texturas mais finas, árvores melhores, e estrada e objetos detalhados até mais longe. Gera um quadro entre cada dois. O piloto automático fica desligado, para a distância não cair durante o jogo. Pessoas, carros e sombras continuam reduzidos. Usa mais memória de vídeo. Volte para o Cidade se travar.')
+    ? l('Recommended for this card. Full HD with DLSS in Quality, objects detailed to the full distance, finer textures and 65% of the people and cars. It uses this app’s engine, with the fix for blinking textures.',
+      'O recomendado para esta placa. Full HD com DLSS em Qualidade, objetos detalhados na distância completa, texturas mais finas e 65% das pessoas e dos carros. Usa o motor deste aplicativo, com a correção das piscadas.')
+    : storedLevel() === 'photo'
+    ? l('The best picture, for photos and slow walks: no enlarging, full textures, objects past the normal distance and full streets. On a 6 GB card it stayed at 8 to 14 FPS, filled the memory and heated the laptop.',
+      'A melhor imagem, para tirar fotos e passear: sem ampliar, texturas completas, objetos além da distância normal e ruas cheias. Em placa de 6 GB ficou entre 8 e 14 FPS, encheu a memória e esquentou o notebook.')
     : storedLevel() === 'city'
     ? l('For drops in busy streets. Same picture and textures as Lightest, with fewer people and cars and shorter draw distance to free the CPU. Some of these settings are experimental: go back to Lightest if something looks wrong.',
       'Para quedas nas ruas cheias. Mesma imagem e textura do Mais leve, com menos pessoas e carros e menor distância de visão, para aliviar o processador. Parte destes ajustes é experimental: volte para o Mais leve se algo ficar estranho.')
@@ -256,13 +261,13 @@ function profileCard(): string {
   `${undoButton}<button type="button" class="btn sm primary" data-loq="apply"${state.setupBusy ? ' disabled' : ''}>${esc(l('Apply profile', 'Aplicar perfil'))}</button>`)
 }
 
-export async function applyProfile(): Promise<void> {
+export async function applyProfile(ask = true): Promise<void> {
   const profile = withPicture(profileFor(state.hardware, storedLevel()), settingValue)
   if (!profile || state.setupBusy || state.updateInstalling) return
   const changes = profileChanges(state.config, settingValue, profile)
   const fixGpu = wrongGpu()
   if (!changes.length && !fixGpu) return
-  const confirmed = await confirmAction(
+  const confirmed = !ask || await confirmAction(
     l('Apply the profile?', 'Aplicar o perfil?'),
     `${changes.length ? `<p>${esc(l(`${changes.length} game settings will change the next time you play. Your current values are kept so you can undo.`,
       `${changes.length} ajustes do jogo vão mudar na próxima vez que você jogar. Os valores atuais ficam guardados para você desfazer.`))}</p>` : ''}
@@ -279,21 +284,29 @@ export async function applyProfile(): Promise<void> {
     storeUndo(JSON.stringify({
       launch: { ...next.launch, ...earlier?.launch }, settings: { ...next.settings, ...earlier?.settings },
     }))
+    forgetSwitches()
     applyPreset(profile, l('Profile', 'Perfil'))
+    drawHeavyHint()
   }
   if (fixGpu) await runSetupAction('setup-fix', { dataset: { fix: 'gpupref' } })
   if (fixGpu && wrongGpu()) return // the setup action already reported why
   setNotice(l('Profile applied.', 'Perfil aplicado.'))
   // Frame generation needs files from NVIDIA or AMD that a new installation lacks.
-  if ((storedLevel() === 'smooth' || storedLevel() === 'beauty') && state.runtimesChecked) void installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
+  if ((storedLevel() === 'smooth' || storedLevel() === 'beauty' || storedLevel() === 'photo') && state.runtimesChecked) void installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
   if (state.tab === 'Settings') views.refreshSettingsViewPreservingFocus()
   drawProfile()
 }
+
+onFix(() => {
+  storeLevel('beauty')
+  void applyProfile(false).then(() => { if (state.tab === 'Dashboard') draw('loq-lab', labCard()) })
+})
 
 function undoProfile(): void {
   const undo = parseUndo(storedUndo())
   if (!undo) return
   storeUndo(null)
+  forgetSwitches()
   applyPreset(undo, l('Previous settings', 'Ajustes anteriores'))
   setNotice(l('Previous settings restored.', 'Ajustes anteriores restaurados.'))
   drawProfile()
@@ -377,7 +390,7 @@ function advice(cause: Cause, s: Session): string {
     }
     case 'power': return l(`The card hit its power limit${s.wattsLimit == null ? '' : ` (${num(s.wattsLimit)} W)`} in ${num(s.heldPower ?? 0)}% of the game. The laptop's performance mode usually raises it: Fn + Q on the LOQ, until the light is red, with the charger plugged in.`,
       `A placa bateu no limite de energia${s.wattsLimit == null ? '' : ` (${num(s.wattsLimit)} W)`} em ${num(s.heldPower ?? 0)}% da partida. O modo desempenho do notebook costuma aumentar esse limite: no LOQ, Fn + Q até a luz ficar vermelha, com o carregador na tomada.`)
-    case 'heavy': return l('This game ran with the heaviest choices: full-size drawing or objects past 100%. They fill the memory and heat the card. Turn on More FPS in the Lab.', 'Esta partida rodou com os ajustes mais pesados: imagem no tamanho total ou objetos acima de 100%. Eles enchem a memória e esquentam a placa. Ligue o Mais FPS no Laboratório.')
+    case 'heavy': return l('This game ran with the heaviest choices: full-size drawing or objects past 100%. They fill the memory and heat the card. Apply the Better picture profile on the Dashboard.', 'Esta partida rodou com os ajustes mais pesados: imagem no tamanho total ou objetos acima de 100%. Eles enchem a memória e esquentam a placa. No Painel, aplique o perfil Bonito.')
     case 'file': return l(`The game file ${s.damagedFile} has a damaged part. The game can close when it reaches it. Copy this file again from your original.`, `O arquivo do jogo ${s.damagedFile} tem uma parte danificada. O jogo pode fechar ao chegar nela. Copie esse arquivo de novo a partir do seu original.`)
     case 'commit': return l('Windows almost ran out of total memory (RAM plus pagefile), which can close the game. Close other programs before playing.', 'O Windows quase ficou sem memória total (RAM e arquivo de paginação), o que pode fechar o jogo. Feche outros programas antes de jogar.')
     case 'vram': return l('Video memory filled up. Use Lightest or City, and close programs that use the card.', 'A memória de vídeo encheu. Use o Mais leve ou o Cidade e feche programas que usam a placa.')
@@ -703,7 +716,7 @@ export const dashboardPage: Page = {
         el('loq-pilot')?.focus()
       }
       const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel
-      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city' || picked === 'beauty') {
+      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city' || picked === 'beauty' || picked === 'photo') {
         storeLevel(picked)
         drawProfile()
         el('level-' + picked)?.focus()

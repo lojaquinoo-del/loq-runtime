@@ -1,11 +1,11 @@
 import type { Config, Hardware, LaunchOptions, Values } from '../types'
 
-type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget' | 'autopilot' | 'dlssPreset'
+type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget' | 'autopilot' | 'dlssPreset' | 'officialEngine'
 type Value = string | number | boolean | null
 export interface Edit { launch: Partial<Pick<LaunchOptions, LaunchKey>>; settings: Values }
 export interface Change { key: string; kind: 'launch' | 'setting'; from: Value; to: Value }
 
-export type Level = 'balanced' | 'lightest' | 'smooth' | 'city' | 'beauty'
+export type Level = 'balanced' | 'lightest' | 'smooth' | 'city' | 'beauty' | 'photo'
 export type Tier = 'low' | 'mid'
 
 // VODKA marks these as untested. Values come from a configuration published by
@@ -47,15 +47,23 @@ const CITY_STREAM = 850
 // drive of an hour paid 32 ms a frame before any object and 1.8 ms per 1000, and
 // 75% with every small object cost 10%, so this should cost less than that.
 const BEAUTY: Values = {
-  upscaler_mode: 'performance', // 960x544 for a 1920x1080 output, not 848x480 for 1280x720
+  upscaler_mode: 'quality', // 1280x720 for a 1920x1080 output
   texture_detail: '1 level down',
   lighting_quality: 'medium',
   tree_quality: 'default',
   hair_simulation_quality: 'default',
   decal_quality: 'default',
   particle_quality: 'default',
-  draw_scale: '50%',
+  // 50% and a quarter of the people were what the player saw as a much worse picture, for no FPS: 14.3 in
+  // a game of 1h40 against 18.5 with everything at 100%. The card was held by heat and memory, not by these.
+  draw_scale: '100%',
+  crowd_density: '65%',
+  traffic_density: '65%',
+  motion_blur: 'default',
+  depth_of_field: 'default',
 }
+// The choices of the games whose picture the player approved, on Series S: 8 to 14 FPS on a 6 GB card.
+const PHOTO: Values = { ...BEAUTY, upscaler_mode: 'native', texture_detail: 'full', draw_scale: '125%', crowd_density: '100%', traffic_density: '100%' }
 
 // Coming back from the lightest level must also undo its engine settings.
 const ENGINE_DEFAULT = Object.fromEntries(Object.keys({ ...ENGINE_LOW, ...CITY_LOW }).map(key => [key, 'default']))
@@ -94,10 +102,11 @@ const newRtx = (hw: Hardware) => hw.vendorId === 0x10de && /\bRTX\s*[45]0[5-9]0\
 /**
  * The autopilot aims at the FPS limit. With the limit at 40 a city never gets
  * there, so it held 20% draw distance for 50 minutes and trees stayed in their
- * dotted far form. DLSS model M is the one NVIDIA picks for Performance mode.
+ * dotted far form. The official engine lacks this
+ * app's fix for blinking textures, its smaller copies and its care for near textures.
  */
 function beautyLaunch(hw: Hardware): Edit['launch'] {
-  return { autopilot: false, ...(newRtx(hw) ? { dlssPreset: 'M' } : {}) }
+  return { autopilot: false, officialEngine: false, ...(newRtx(hw) ? { dlssPreset: 'default' } : {}) }
 }
 
 /**
@@ -119,7 +128,8 @@ export function tierFor(hw: Hardware | undefined): Tier | null {
   return gb < 7 ? 'low' : 'mid'
 }
 
-export function profileFor(hw: Hardware | undefined, level: Level): Edit | null {
+export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null {
+  const level = wanted === 'photo' ? 'beauty' : wanted
   const tier = tierFor(hw)
   if (!tier) return null
   const settings: Values = { ...LOQ_PROFILE.settings }
@@ -140,6 +150,7 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
   if (level === 'smooth' || level === 'beauty') Object.assign(settings, smoothSettings(hw!))
   // At sea the card and the CPU reached 40, so nothing is gained by stopping there.
   if (level === 'beauty') settings.frame_rate = '60'
+  if (wanted === 'photo') Object.assign(settings, PHOTO)
   return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
     ...(level === 'beauty' ? beautyLaunch(hw!) : {}),
     // 1000 MB in Better picture: 5.5 GB in use of 5.15 in the city.
@@ -168,7 +179,7 @@ export function withPicture(profile: Edit | null, value: (key: string) => string
 }
 
 // Every key that a profile may have replaced, in any level or tier.
-const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default' }, settings: { ...LOQ_PROFILE.settings, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss' } }
+const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default', officialEngine: false }, settings: { ...LOQ_PROFILE.settings, ...BEAUTY, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss' } }
 
 /**
  * VODKA's estimate starts at 5.4 GB for Series S and ignores texture detail, so
@@ -208,7 +219,7 @@ export function parseUndo(text: string | null, profile = KNOWN): Edit | null {
   try {
     const edit = JSON.parse(text ?? '') as Edit
     const valid = (part: unknown, allowed: object) => !!part && typeof part === 'object' &&
-      Object.entries(part).every(([key, value]) => Object.hasOwn(allowed, key) && (key === 'autopilot' ? typeof value === 'boolean' : key === 'streamBudget' ? value === null || (Number.isInteger(value) && Number(value) > 0) : typeof value === 'string'))
+      Object.entries(part).every(([key, value]) => Object.hasOwn(allowed, key) && (key === 'autopilot' || key === 'officialEngine' ? typeof value === 'boolean' : key === 'streamBudget' ? value === null || (Number.isInteger(value) && Number(value) > 0) : typeof value === 'string'))
     if (!valid(edit?.launch, profile.launch) || !valid(edit?.settings, profile.settings)) return null
     return Object.keys(edit.launch).length + Object.keys(edit.settings).length ? edit : null
   } catch {

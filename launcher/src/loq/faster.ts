@@ -1,7 +1,7 @@
 import { applyPreset } from '../graphics-presets'
 import { state } from '../state'
 import { el, settingValue } from '../render'
-import { isHeavy, tierFor } from './profile'
+import { isHeavy, profileChanges, profileFor, tierFor } from './profile'
 import { current, fromOld, parseSaved, press, type Saved, type Switch, type Switches } from './switches'
 import { esc } from '../ui'
 import { l } from './text'
@@ -28,17 +28,36 @@ export function pressSwitch(which: Switch): void {
   drawHeavyHint()
 }
 
-/** Shown beside Play until More FPS is on. It only offers: nothing changes without the press. */
+/** A profile sets all of these settings, so what the switches were to give back no longer holds. */
+export function forgetSwitches(): void {
+  kept = null
+  try { for (const name of [key, ...old]) localStorage.removeItem(name) } catch { /* session only */ }
+}
+
+let fix = (): void => undefined
+/** The Dashboard owns the profile. It says here how to apply the better picture. */
+export const onFix = (apply: () => void): void => { fix = apply }
+
+function needsFix(): boolean {
+  const { launch } = state.config
+  if (tierFor(state.hardware) !== 'low' || state.hardware?.vendorId !== 0x10de || !state.settingsLoaded) return false
+  const official = launch.officialEngine && !launch.autopilot && !launch.autolab
+  // The heavy picture is a choice when it is the whole profile, not a mix.
+  return official || (isHeavy(settingValue) && !!profileChanges(state.config, settingValue, profileFor(state.hardware, 'photo')!).length)
+}
+
+/** Shown beside Play. It only offers: nothing changes without the press. */
 export function drawHeavyHint(): void {
   const hint = el('heavy-hint')
   if (!hint) return
   const busy = state.process?.active || state.starting || state.stopping || state.editingProfile || state.updateInstalling
-  hint.hidden = !!busy || tierFor(state.hardware) !== 'low' || state.hardware?.vendorId !== 0x10de || !isHeavy(settingValue) || switches().faster
+  hint.hidden = !!busy || !needsFix()
   if (hint.hidden || hint.childElementCount) return
-  hint.innerHTML = `<span>${esc(l('Heavy picture: low FPS on this card', 'Imagem pesada: FPS baixo nesta placa'))}</span>
-    <button type="button" class="btn sm">${esc(l('Turn on More FPS', 'Ligar Mais FPS'))}</button>`
+  hint.innerHTML = `<span>${esc(l('This mix of settings loses FPS or picture', 'Esta mistura de ajustes perde FPS ou imagem'))}</span>
+    <button type="button" class="btn sm">${esc(l('Fix it for me', 'Arrumar para mim'))}</button>`
   hint.querySelector('button')!.onclick = () => {
-    if (!switches().faster) pressSwitch('faster')
+    fix()
+    drawHeavyHint()
     el('topbar-launch')?.focus()
   }
 }
