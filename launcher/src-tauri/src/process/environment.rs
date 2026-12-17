@@ -187,6 +187,13 @@ pub(super) fn build(
     // banks duplicates reflections on NVIDIA. Part of the translation's key, so
     // the preparation and the game must get the same value.
     child.env("LARP_PINGPONG_EXCHANGE", "0");
+    // Our engine picks 32 MB blocks by itself on cards under 7 GB. The official one has to be told.
+    if kind == Kind::Play
+        && paths.larp_exe.file_name().is_some_and(|name| name.eq_ignore_ascii_case(super::runner::FAST_ENGINE))
+        && crate::hardware::detect().vram_bytes.is_some_and(|bytes| (1..7 << 30).contains(&bytes))
+    {
+        child.env("LARP_CARD_HEAP_MB", "32");
+    }
 
     #[cfg(windows)]
     config::validate_path("gameDir", &paths.game_dir)?;

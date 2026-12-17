@@ -297,3 +297,10 @@ bind.tables 117 ms contra 37: excesso de memória ou regressão da 0.7.7, ainda 
 Da 2.6.0 à 2.9.1 o launcher foi compilado sem `VODKA_BUILD_ID`. O `LOQ-Runtime.exe.old` deixado pela atualização não era
 reconhecido nem apagado, e a seguinte parava em "A launcher backup already exists". A 2.9.2 reconhece esses arquivos, limpa antes
 de instalar, e o script de publicação recusa pacote sem a etiqueta. Compilar com a mesma etiqueta do vodka.exe.
+
+### Sessão 2.9.2 (08:03 a 08:16) e 2.10.0: motor turbo
+FPS mediano 7,35 com 8.194 objetos. bind.tables: 8,4 us por chamada na 2.8.0, 22,8 na 2.9.0, 27,9 agora. translate_ghz 1,79, 1,40 e
+1,09 (máximo visto 2,1): cerca de metade do tempo fora do núcleo. Causa não provada. Referência: ramo `referencia/qualidade-2.9.2`.
+O motor oficial 0.7.7 é compilado com PGO; o nosso, não. Mesmo digest do tradutor (1700ed7c...), então o cache de shaders serve aos
+dois. A 2.10.0 leva o oficial como `larp.exe` ("Motor turbo"). Perde raio-X, piloto automático, teste automático, `insertq` nativo e
+blocos de 32 MB em placas de 6 GB. Comparar no Laboratório com a 2.9.2 em cenas com objetos parecidos.

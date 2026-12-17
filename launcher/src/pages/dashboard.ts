@@ -409,11 +409,12 @@ function labCard(): string {
   const faster = isFaster(state.config, settingValue)
   const finer = settingValue('texture_detail') === FINER
   const spread = state.config.launch.moreTranslators
+  const turbo = state.config.launch.fastEngine && !state.config.launch.autopilot && !auto
   const trees = Object.entries(FULL_TREES).every(([key, value]) => settingValue(key) === value)
   const treed = (s: Session) => Object.entries(FULL_TREES).every(([key, value]) => s.settings.includes(`${key}=${value}`))
   const sharpened = (s: Session) => s.settings.includes('upscaler_mode=' + SHARP)
   const rows = past.slice(0, 6).map(s => `<tr><th scope="row">${esc(new Date(s.ended * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}<small>${
-    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${s.settings.includes('autolab=on') ? esc(l(' · Automatic test', ' · Teste automático')) : ''}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
+    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${s.settings.includes('autolab=on') ? esc(l(' · Automatic test', ' · Teste automático')) : ''}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${s.settings.includes('fast_engine=on') ? esc(l(' · Turbo engine', ' · Motor turbo')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
     ${state.hardware?.vendorId === 0x10de ? `<div class="pilot-row lab-first"><div><b>${esc(l('Same look, more FPS', 'Mesma beleza, mais FPS'))}</b>
@@ -425,6 +426,10 @@ function labCard(): string {
       'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
     <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
     ${trialsTable()}
+    <div class="pilot-row"><div><b>${esc(l('Turbo engine', 'Motor turbo'))}</b>
+    <p class="profile-note">${esc(l('The same engine, compiled in a way that should ask less of the CPU. Uses the same shaders and the same picture settings. It works without the autopilot and the automatic test, so turning it on turns those off. Takes effect the next time you play.',
+      'O mesmo motor, compilado de um jeito que deve exigir menos do processador. Usa os mesmos shaders e os mesmos ajustes de imagem. Funciona sem o piloto automático e sem o teste automático: ao ligar, os dois são desligados. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${turbo ? ' primary' : ''}" id="loq-turbo" data-loq="turbo" aria-pressed="${turbo}">${esc(turbo ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
     <div class="pilot-row"><div><b>${esc(l('More cores', 'Mais núcleos'))}</b>
     <p class="profile-note">${esc(l('Uses 10 threads instead of 6 to translate the game for the card, so the efficiency cores help too. May raise the FPS in busy streets, or cause drops if the CPU is already full. Takes effect the next time you play.',
       'Usa 10 threads em vez de 6 para traduzir o jogo para a placa, e assim os núcleos econômicos também ajudam. Pode subir o FPS nas ruas cheias, ou causar quedas se o processador já estiver lotado. Vale a partir da próxima partida.'))}</p></div>
@@ -595,6 +600,15 @@ export const dashboardPage: Page = {
         void saveConfig().catch(() => undefined) // saveConfig reports the error.
         draw('loq-lab', labCard())
         el('loq-spread')?.focus()
+      }
+      if (action === 'turbo') {
+        const launch = state.config.launch
+        const on = launch.fastEngine && !launch.autopilot && !launch.autolab
+        Object.assign(launch, on ? { fastEngine: false } : { fastEngine: true, autopilot: false, autolab: false })
+        void saveConfig().catch(() => undefined) // saveConfig reports the error.
+        drawProfile()
+        draw('loq-lab', labCard())
+        el('loq-turbo')?.focus()
       }
       if (action === 'trees') {
         const on = Object.entries(FULL_TREES).every(([key, value]) => settingValue(key) === value)

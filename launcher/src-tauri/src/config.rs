@@ -115,6 +115,9 @@ pub struct LaunchOptions {
     /// Ten threads to translate the game's lists. The engine counts half of the
     /// performance threads only, so on a hybrid CPU the other cores stay out.
     pub more_translators: bool,
+    /// Play with the official build of the same engine, compiled with a profile
+    /// of real play (`process::fast_engine`).
+    pub fast_engine: bool,
     /// The engine tries a few settings in turns during the game and compares them.
     pub autolab: bool,
     pub gpu_crash_diagnostics: bool,
@@ -196,6 +199,7 @@ impl Default for LaunchOptions {
             autopilot: true,
             texture_tidying: true,
             more_translators: false,
+            fast_engine: true,
             autolab: false,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,

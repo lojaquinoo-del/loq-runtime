@@ -29,6 +29,11 @@ O resto de `crates/`, `apps/` e `shaders/` não mudou.
 | Laboratório: histórico das partidas e teste da arrumação de texturas | `launcher/src-tauri/src/session.rs`, `launcher/src/pages/dashboard.ts` |
 | Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
 
+## Motor turbo (`larp.exe`)
+
+É o `vodka.exe` oficial da versão 0.7.7, sem nenhuma alteração, só com outro nome de arquivo. Autor: skuza.
+Código-fonte: https://github.com/skuza-oss/vodka, commit 6a4f304a73eb96a7ba3504a956ec93f4d6527614. Licença GPL-3.0-or-later.
+
 ## Regras do projeto
 
 - Toda leitura leva valor, estado e fonte. Sem leitura não há número.

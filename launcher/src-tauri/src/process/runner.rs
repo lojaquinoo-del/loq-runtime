@@ -23,6 +23,26 @@ pub(super) fn warn_foreign_shaders(config: &Config, root: &Path, output: &mut Ou
 }
 
 /// The saved settings that decide how heavy the game is, for the report.
+/// The official VODKA 0.7.7 runner, beside ours. Same source and shaders, but
+/// compiled with a profile of real play, which our build does not have.
+pub(super) const FAST_ENGINE: &str = "larp.exe";
+
+/// Selects [`FAST_ENGINE`] for this run when it is asked for and can serve it.
+/// The autopilot and the automatic test exist only in our engine.
+pub(super) fn fast_engine(config: &mut Config) -> bool {
+    let launch = &config.launch;
+    if !launch.fast_engine || launch.autopilot || launch.autolab {
+        return false;
+    }
+    let ours = config.paths.larp_exe.file_name().is_some_and(|name| name.eq_ignore_ascii_case("vodka.exe"));
+    let fast = config.paths.larp_exe.with_file_name(FAST_ENGINE);
+    if !ours || !fast.is_file() {
+        return false;
+    }
+    config.paths.larp_exe = fast;
+    true
+}
+
 fn used_settings(config: &Config) -> Vec<String> {
     let launch = &config.launch;
     let mut list = vec![
@@ -137,6 +157,7 @@ impl Runner {
         let mut config = config;
         let ctx = LaunchContext::new(&mut config, kind)?;
         let root = runtime_dir(&config.paths.larp_exe)?;
+        let fast = fast_engine(&mut config);
         let launcher = crate::shortcut::launcher_path(&app)?;
         let installation = crate::instance::lock_runner(&app, &root, &launcher)?;
         let hardware = crate::hardware::detect();
@@ -165,7 +186,8 @@ impl Runner {
         };
         let runner = self.clone();
         let base = base.to_owned();
-        let used = used_settings(&config);
+        let mut used = used_settings(&config);
+        used.push(format!("fast_engine={}", if fast { "on" } else { "off" }));
         output.message(format!("Starting {}", kind.label()));
         thread::spawn(move || {
             output.note(format!(
@@ -178,6 +200,7 @@ impl Runner {
             }
             if kind != Kind::Profile {
                 output.note("Motor base 0.7.7, reflexos sem troca ping-pong (LARP_PINGPONG_EXCHANGE=0)");
+                output.note(if fast { "Motor turbo: 0.7.7 oficial, compilado com perfil de uso (PGO)" } else { "Motor: LOQ Runtime" });
             }
             let mut result = runner.ensure_direct3d(kind, &root, &mut output).map(|_| None);
             if result.is_ok() {

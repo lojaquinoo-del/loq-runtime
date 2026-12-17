@@ -830,3 +830,33 @@ fn the_unlocker_goes_back_to_the_frame_generation_setting() {
             .contains(r#""followGame":true"#)
     );
 }
+
+#[test]
+fn the_turbo_engine_needs_its_file_and_leaves_the_autopilot_to_ours() {
+    use super::runner::{FAST_ENGINE, fast_engine};
+    let temp = tempfile::tempdir().unwrap();
+    let ours = temp.path().join("vodka.exe");
+    let fast = temp.path().join(FAST_ENGINE);
+    let config = |autopilot: bool, autolab: bool, on: bool| {
+        let mut config = Config::default();
+        config.paths.larp_exe = ours.clone();
+        config.launch.autopilot = autopilot;
+        config.launch.autolab = autolab;
+        config.launch.fast_engine = on;
+        config
+    };
+    let mut missing = config(false, false, true);
+    assert!(!fast_engine(&mut missing));
+    assert_eq!(missing.paths.larp_exe, ours);
+    fs::write(&fast, b"MZ").unwrap();
+    for (autopilot, autolab, on, want) in [
+        (false, false, true, true),
+        (true, false, true, false),
+        (false, true, true, false),
+        (false, false, false, false),
+    ] {
+        let mut picked = config(autopilot, autolab, on);
+        assert_eq!(fast_engine(&mut picked), want);
+        assert_eq!(picked.paths.larp_exe, if want { fast.clone() } else { ours.clone() });
+    }
+}

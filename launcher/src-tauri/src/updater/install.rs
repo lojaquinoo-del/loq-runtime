@@ -89,7 +89,7 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
 
     if let Some(tag) = rollback {
         ensure!(
-            installed_vodka_exe && !paths.contains("larp.exe"),
+            installed_vodka_exe,
             "This release predates paired VODKA builds"
         );
         let launcher = launcher_bytes
