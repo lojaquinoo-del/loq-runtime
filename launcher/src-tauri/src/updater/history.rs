@@ -180,7 +180,11 @@ pub(super) fn build_stamp(exe: &[u8]) -> Result<&[u8]> {
 // also carries a build ID, so require the launcher's config filename as well.
 pub(super) fn launcher_backup(bytes: &[u8]) -> bool {
     const CONFIG: &[u8] = b"launcher-config.json";
-    build_stamp(bytes).is_ok() && bytes.windows(CONFIG.len()).any(|word| word == CONFIG)
+    // LOQ Runtime 2.6.0 to 2.9.1 shipped without a build ID. Their backup was
+    // never removed, and the next update was refused because of it.
+    const NAME: &[u8] = b"LOQ-Runtime.exe";
+    let has = |what: &[u8]| bytes.windows(what.len()).any(|word| word == what);
+    bytes.starts_with(b"MZ") && has(CONFIG) && (build_stamp(bytes).is_ok() || has(NAME))
 }
 
 pub(super) fn verify_pair(tag: &str, core: &[u8], launcher: &[u8]) -> Result<()> {

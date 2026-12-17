@@ -765,6 +765,8 @@ impl UpdateTarget<'_> {
         // A different user's portable launcher can share either directory.
         // Hold both locks through replacement, restart and any rollback.
         let _installation = crate::instance::lock_install_pair(original_root, self.current)?;
+        // The backup of the previous update may have outlived the last launch.
+        cleanup_backup(&append_suffix(self.current, ".old"));
         install::apply(package, original_root, Some(self.current), |_| {
             // The journal replaces this exact executable too. Relaunch it so
             // portable paths and renamed launchers retain their .old cleanup.
@@ -922,9 +924,15 @@ mod tests {
             cleanup_backup(&old);
             assert_eq!(fs::read(&old).unwrap(), data);
         }
-        fs::write(&old, [runner.as_slice(), b"launcher-config.json"].concat()).unwrap();
-        cleanup_backup(&old);
-        assert!(!old.exists());
+        for ours in [
+            [runner.as_slice(), b"launcher-config.json"].concat(),
+            // Releases 2.6.0 to 2.9.1 carried no build ID.
+            b"MZ...launcher-config.json...LOQ-Runtime.exe".to_vec(),
+        ] {
+            fs::write(&old, ours).unwrap();
+            cleanup_backup(&old);
+            assert!(!old.exists());
+        }
     }
 
     #[test]

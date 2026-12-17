@@ -292,3 +292,8 @@ mediano 9,55 (p10 6,2; máximo 16,6), 4 FPS no pior trecho do vídeo. Placa em 5
 todo. Contra a 2.8.0: Textures +240 MB, AliasPool +200, FrameGen +65. Espera pela placa de 16 a 28 ms por quadro, antes 0.
 bind.tables 117 ms contra 37: excesso de memória ou regressão da 0.7.7, ainda sem separar. Com 10 mil desenhos acabaram os
 131.072 descritores avulsos e desenhos foram descartados: aumentar no próximo motor. A 2.9.1 devolve `followGame:true` ao abrir o jogo e traz o botão "Mesma beleza, mais FPS".
+
+### 2.9.2: atualização recusada uma vez sim, outra não
+Da 2.6.0 à 2.9.1 o launcher foi compilado sem `VODKA_BUILD_ID`. O `LOQ-Runtime.exe.old` deixado pela atualização não era
+reconhecido nem apagado, e a seguinte parava em "A launcher backup already exists". A 2.9.2 reconhece esses arquivos, limpa antes
+de instalar, e o script de publicação recusa pacote sem a etiqueta. Compilar com a mesma etiqueta do vodka.exe.

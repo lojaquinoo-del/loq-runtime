@@ -3,7 +3,7 @@
 
 uso: publicar-atualizacao.py <pasta do branch atualizacoes> <versão> <zip> <arquivo de notas>
 """
-import hashlib, json, pathlib, re, shutil, sys
+import hashlib, json, pathlib, re, shutil, sys, zipfile
 
 CANAL = "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes"
 ZIP, SOMAS = "LOQ-Runtime-win64.zip", "SHA256SUMS.txt"
@@ -11,6 +11,10 @@ ZIP, SOMAS = "LOQ-Runtime-win64.zip", "SHA256SUMS.txt"
 canal, versao, pacote, notas = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4])
 assert re.fullmatch(r"\d+\.\d+\.\d+", versao), "versão inválida"
 tag = f"v{versao}"
+# Sem a etiqueta, o aplicativo não apaga o .old e recusa a atualização seguinte (2.6.0 a 2.9.1).
+with zipfile.ZipFile(pacote) as z:
+    ids = [set(re.findall(rb"VODKA-BUILD-ID:([0-9a-f]{12}-\d{14});", z.read(n))) for n in ("LOQ-Runtime.exe", "vodka.exe")]
+assert len(ids[0]) == 1 and ids[0] == ids[1], f"compile o launcher com VODKA_BUILD_ID igual ao do motor: {ids}"
 destino = canal / "download" / tag
 assert not destino.exists(), f"{tag} já foi publicada"
 destino.mkdir(parents=True)
