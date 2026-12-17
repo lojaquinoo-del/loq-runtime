@@ -177,7 +177,7 @@ impl Runner {
                 output.note(line);
             }
             if kind != Kind::Profile {
-                output.note("Teste 1 ativo: LARP_PINGPONG_EXCHANGE=0");
+                output.note("Motor base 0.7.7, reflexos sem troca ping-pong (LARP_PINGPONG_EXCHANGE=0)");
             }
             let mut result = runner.ensure_direct3d(kind, &root, &mut output).map(|_| None);
             if result.is_ok() {

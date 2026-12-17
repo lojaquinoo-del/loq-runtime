@@ -688,7 +688,7 @@ function showAbout(): void {
   dialog.innerHTML = `<h2 id="about-title">LOQ Runtime ${esc(state.boot.appVersion)}</h2>
     <p>${esc(l('Free software under the GPL-3.0 license, without warranty. You may use, change and share it under the same license.',
       'Software livre sob a licença GPL-3.0, sem garantia. Você pode usar, modificar e compartilhar sob a mesma licença.'))}</p>
-    <p>${esc(l('Modified version of VODKA 0.7.6, by skuza and contributors.', 'Versão modificada do VODKA 0.7.6, de skuza e colaboradores.'))}</p>
+    <p>${esc(l('Modified version of VODKA 0.7.7, by skuza and contributors.', 'Versão modificada do VODKA 0.7.6, de skuza e colaboradores.'))}</p>
     <div class="version-actions">
       <button class="btn" type="button" data-action="open-link" data-link="releases">${esc(l('Source code', 'Código-fonte'))}</button>
       <button class="btn primary" type="button" data-close autofocus>${esc(l('Close', 'Fechar'))}</button>

@@ -18,4 +18,4 @@ Nenhum arquivo de jogo está incluído. O projeto não é ligado à Lenovo nem a
 
 ## Licença e créditos
 
-GPL-3.0-or-later. O motor vem do projeto de código aberto [VODKA](https://github.com/skuza-oss/vodka) 0.7.6, de skuza e colaboradores. Mudanças em [MODIFICACOES-LOQ.md](MODIFICACOES-LOQ.md), documentação original em [docs/README-original.md](docs/README-original.md).
+GPL-3.0-or-later. O motor vem do projeto de código aberto [VODKA](https://github.com/skuza-oss/vodka) 0.7.7, de skuza e colaboradores. Mudanças em [MODIFICACOES-LOQ.md](MODIFICACOES-LOQ.md), documentação original em [docs/README-original.md](docs/README-original.md).

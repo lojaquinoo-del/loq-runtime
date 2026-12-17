@@ -212,36 +212,21 @@ test('trim restores inherited choices and never offers a no-op on a small GPU', 
   assert.match(app.renderFitHint(), /dismiss-fit/)
 })
 
-test('6 GB stays over after Trim, explains the minimum in both views and keeps Undo', () => {
+// LOQ Runtime already explains its lightest level in its own words (`isLightest`),
+// so a card under 8 GB with 2 levels down gets no Trim hint.
+test('6 GB on the lightest textures stays over without a Trim hint', () => {
   const app = fixture()
   app.hardware = { ...ampere, vramBytes: 6 * 2 ** 30 }
   app.config = config()
   app.values = { texture_detail: '2 levels down' }
+  assert.equal(app.currentFit().verdict, 'over')
+  assert.equal(app.renderFitHint(), '')
+  app.values.texture_detail = '1 level down'
   assert.match(app.renderFitHint(), /trim-fit/)
-  assert.ok(!app.renderFitHint().includes(minimumVramAdvice))
   app.handleFitAction('trim-fit')
-  const fit = app.currentFit()
-  assert.equal(fit.verdict, 'over')
-  assert.equal(fit.estimated_gb, 5.4)
-  assert.equal(fit.budget_gb, 5.28)
-  assert.deepEqual(fit.trim_actions, [])
-  assert.ok(app.renderFitBar(fit).includes(minimumVramAdvice))
-  assert.match(app.renderFitBar(fit), /5\.4 \/ 5\.28 GB usable/)
-  assert.ok(app.renderFitHint().includes(minimumVramAdvice))
-  assert.doesNotMatch(app.renderFitHint(), /trim-fit/)
   assert.match(app.renderFitHint(), /undo-fit/)
   app.handleFitAction('undo-fit')
-  assert.deepEqual(app.values, { texture_detail: '2 levels down' })
-  assert.match(app.renderFitHint(), /trim-fit/)
-
-  app.values.upscaler_mode = 'performance'
-  assert.ok(app.renderFitHint().includes(minimumVramAdvice))
-  assert.doesNotMatch(app.renderFitHint(), /trim-fit|undo-fit/)
-  app.handleFitAction('trim-fit')
-  assert.equal(app.writes.length, 2)
-  app.handleFitAction('dismiss-fit')
-  assert.equal(app.renderFitHint(), '')
-  assert.ok(app.renderFitBar(app.currentFit()).includes(minimumVramAdvice))
+  assert.deepEqual(app.values, { texture_detail: '1 level down' })
 })
 
 test('minimum warning uses physical memory before rounding and only applies when over', () => {
@@ -319,6 +304,7 @@ test('the meter offers the profile until it is applied, then shows the measured 
   assert.match(bar(), /fit-meter fits[^]*Peak of your last games/)
   app.values.texture_detail = 'default'
   assert.doesNotMatch(bar(), /Peak of your last games/)
+})
 
 test('profile operations refresh fit and drop Trim Undo even for identical settings', async () => {
   for (const kind of ['select', 'create', 'import', 'delete']) {

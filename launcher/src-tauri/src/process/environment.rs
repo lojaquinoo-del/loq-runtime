@@ -183,7 +183,7 @@ pub(super) fn build(
     if kind == Kind::Profile {
         return Ok(child);
     }
-    // Test 1 (skuza-oss/vodka #2835): the Wave64 lane exchange in alternating
+    // (skuza-oss/vodka #2835): the Wave64 lane exchange in alternating
     // banks duplicates reflections on NVIDIA. Part of the translation's key, so
     // the preparation and the game must get the same value.
     child.env("LARP_PINGPONG_EXCHANGE", "0");

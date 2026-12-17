@@ -1,12 +1,13 @@
 # LOQ Runtime: o que mudou em relação ao VODKA
 
-Versão modificada do launcher do VODKA 0.7.6 (commit 0f331e0), de skuza,
-em 15/12/2026. Código original: https://github.com/skuza-oss/vodka
+Versão modificada do launcher do VODKA 0.7.7 (commit 6a4f304), de skuza,
+em 17/12/2026 (antes, 0.7.6). Código original: https://github.com/skuza-oss/vodka
 Licença: GPL-3.0-or-later, a mesma do original (arquivo LICENSE).
 
-O motor ganhou o piloto automático, o raio-X (`larp-gpu/src/xray.rs`), um teto menor
-para blocos de cópias em placas pequenas (`ownedslab.rs`), blocos menores para os buffers
+O motor ganhou o piloto automático, o raio-X (`larp-gpu/src/xray.rs`), blocos menores para os buffers
 do quadro em placas de até 7 GB (`heaps.rs`) e mais medidas no log.
+A troca "ping-pong" dos shaders vai desligada pelo launcher (`LARP_PINGPONG_EXCHANGE=0`), por causa
+dos reflexos duplicados (skuza-oss/vodka #2835).
 O resto de `crates/`, `apps/` e `shaders/` não mudou.
 
 | Parte | Arquivos |

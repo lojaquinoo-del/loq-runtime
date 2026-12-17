@@ -270,3 +270,16 @@ fluido, mas árvores e cabelo continuam pontilhados (vídeo).
 ### 2.8.0, em teste
 - Bonito sem piloto, limite de 60, modelo M do DLSS (RTX 40 e 50) e streaming em 850 MB. Sair do Bonito religa o piloto.
 - Comparar: pontinhos nas árvores e no cabelo no mesmo lugar, FPS com objetos parecidos e `card_mb`.
+
+### Sessão 2.8.0 (17/12/2026, 04:01 a 04:40, relatório cortado no começo)
+Mais núcleos, Árvores completas e Texturas melhores ligadas. FPS mediano de 21,5 (máximo 30,6). Pressão no nível 4 em cerca de
+96% do tempo, até 5,67 GB de 5,15. Cena lenta: 5772 objetos e 238 ms de tradução somada; rápida: 3686 e 154 ms. De 04:35 em
+diante a espera pela placa passou de 0 para cerca de 22 ms e o FPS caiu de 22 para 15, sem causa no registro. Vídeo de 9 s sem
+quadro quebrado, mas em outro lugar. Não se sabe se foi a versão normal ou o Teste 1.
+
+### 2.9.0, em teste
+- Motor sobre o VODKA 0.7.7: menos trabalho por objeto (H4), espera da etapa `bind.heaps` adiada, cópias que reaproveitam espaço
+  liberado (H2), memória de RT menor. No projeto original, numa RTX 3070 de 8 GB: de 6 a 13% de FPS e 917 MB a menos. Eles
+  usam uma compilação guiada por perfil (PGO) que a nossa não tem.
+- Troca ping-pong desligada e divisão de iluminação agora opcional, por causa dos reflexos.
+- Comparar: FPS com objetos parecidos, `bind.heaps`, `card_mb`, tempo no nível 4 e travadas acima de 100 ms.

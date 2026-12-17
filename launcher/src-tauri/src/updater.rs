@@ -80,7 +80,7 @@ pub const ASSET_NAME: &str = "LOQ-Runtime-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 /// LOQ Runtime's own version. The engine keeps VODKA's.
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const ENGINE_VERSION: &str = "0.7.6";
+pub const ENGINE_VERSION: &str = "0.7.7";
 
 const MAX_RELEASE_ZIP: u64 = 256 * 1024 * 1024;
 const MAX_RELEASE_MEMBER: u64 = 128 * 1024 * 1024;
