@@ -348,3 +348,10 @@ pico 6360 MB, cheia em 92%, calor em 97% das leituras, placa a 1.794 MHz (2.409 
 do motor próprio. A imagem caiu contra a aprovada por objetos 125 -> 50, pessoas 100 -> 25 e texturas full -> um nível abaixo.
 2.15.0: Bonito vira DLSS Qualidade, objetos 100%, pessoas e carros 65%, motor próprio; "Fotos" repete a imagem aprovada no Series S; aviso
 ao lado do Jogar aplica o Bonito em um clique. Motor igual ao da 2.14.0, ainda sem partida longa medida.
+
+### Sessão 2.15.0 (17:26 a 17:55) e 2.16.0
+Primeira partida no motor próprio (mediana 15,6), segunda no turbo (20,8), pico 4,9 de 5,0 GB, sem memória cheia. O vídeo com piscadas
+é da partida no turbo, que não tem as correções. A imagem aprovada de manhã tinha geração de quadros 6x (9,5 FPS reais).
+2.16.0, motor próprio: #2749 (obojeoboje), traduções sem promoção para 948 shaders de material em NVIDIA, ligado pelo app
+(`LARP_NVIDIA_MATERIAL_FLICKER=1`, muda a chave: refaz o preparo dos shaders uma vez); #3977 (JD-Espinoza), só o commit de prioridade
+dos tradutores (8400ef1), sem o de memória para placas de 12 GB. Nenhum dos dois foi aceito no VODKA nem medido na 4050.

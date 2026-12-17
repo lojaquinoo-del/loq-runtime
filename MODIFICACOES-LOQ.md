@@ -56,3 +56,5 @@ Siga "Build from source" no README. Para o launcher: `pnpm install` e
 - LarpCity (larpcity/larp): `insertq` por código nativo, em `crates/larp-loader/src/console_insn/insertq_thunk.rs`.
 - lixonik (skuza-oss/vodka #3327): descarta visões guardadas de uma lista anterior, em `crates/larp-gpu/src/draw.rs`.
 - SlickAmogus (skuza-oss/vodka #3758): cópias pequenas em páginas de 4 KiB, em `crates/larp-gpu/src/ownedslab.rs` e `shadow.rs`.
+- obojeoboje (skuza-oss/vodka #2749): perfil de materiais NVIDIA, em `crates/larp-gpu/src/pipeline/host.rs` e `nvidia_materials.txt`.
+- JD-Espinoza (skuza-oss/vodka #3977): prioridade dos tradutores, em `crates/larp-gpu/src/list/thin.rs` e `crates/larp-hle/src/modules/placement.rs`.
