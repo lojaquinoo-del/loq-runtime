@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.14.1",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.14.1",
+    "body": "Laboratório: agora dá para deixar Mais FPS, Meta 30 FPS e Imagem mais nítida ligados ao mesmo tempo. Um não desliga mais o outro, e desligar um não mexe nos demais.\n\nA Imagem mais nítida junto com eles tira boa parte do ganho de FPS.\n\nO Motor oficial (turbo) ainda desliga o piloto automático e o teste automático, porque ele não tem essas funções.\n\nO motor e os shaders são os mesmos da 2.14.0.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.14.1",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 37448184,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.14.1/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.14.1/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.14.0",
     "draft": false,
     "prerelease": false,
