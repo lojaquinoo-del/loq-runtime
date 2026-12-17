@@ -67,6 +67,8 @@ pub struct Sample {
     pub gpu_temperature: Reading,
     pub gpu_watts: Reading,
     pub gpu_watts_limit: Reading,
+    /// Why the driver holds the clock back, as NVML's bits.
+    pub gpu_held: Reading,
     pub vram_used: Reading,
     pub vram_total: Reading,
     /// `None` when Windows does not know the power source.

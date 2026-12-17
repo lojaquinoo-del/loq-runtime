@@ -4,7 +4,7 @@ import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
-import { FASTER, FINER, FULL_TREES, isFaster, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
+import { fasterEdit, FINER, FULL_TREES, isFaster, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
 import {
   History, WINDOW_SECONDS, percentages, runs,
   type Machine, type Metric, type Reading, type Sample, type Status,
@@ -367,6 +367,13 @@ function endTest(): void {
 
 function advice(cause: Cause, s: Session): string {
   switch (cause) {
+    case 'battery': return l('The game ran on battery. The laptop cuts the power of the card and the CPU. Play with the charger plugged in.', 'O jogo rodou na bateria. Assim o notebook corta a força da placa e do processador. Jogue com o carregador na tomada.')
+    case 'heat': {
+      const watts = s.playWatts ?? s.gpuWatts
+      const power = watts != null && s.wattsLimit != null ? ` ${num(watts)} / ${num(s.wattsLimit)} W.` : ''
+      return l(`The card got too hot (${num(s.gpuTemperature ?? 0)} °C) and slowed down to protect itself.${power} Raise the back of the laptop, clear the air vents and use the performance mode (Fn + Q on the LOQ).`,
+        `A placa esquentou demais (${num(s.gpuTemperature ?? 0)} °C) e ficou mais lenta para se proteger.${power} Levante a parte de trás do notebook, libere as saídas de ar e use o modo desempenho (no LOQ, Fn + Q).`)
+    }
     case 'file': return l(`The game file ${s.damagedFile} has a damaged part. The game can close when it reaches it. Copy this file again from your original.`, `O arquivo do jogo ${s.damagedFile} tem uma parte danificada. O jogo pode fechar ao chegar nela. Copie esse arquivo de novo a partir do seu original.`)
     case 'commit': return l('Windows almost ran out of total memory (RAM plus pagefile), which can close the game. Close other programs before playing.', 'O Windows quase ficou sem memória total (RAM e arquivo de paginação), o que pode fechar o jogo. Feche outros programas antes de jogar.')
     case 'vram': return l('Video memory filled up. Use Lightest or City, and close programs that use the card.', 'A memória de vídeo encheu. Use o Mais leve ou o Cidade e feche programas que usam a placa.')
@@ -422,12 +429,18 @@ function storedFaster(): string | null {
   try { return localStorage.getItem(fasterKey) } catch { return null }
 }
 
-/** One press lowers only the two heaviest choices, and the next one gives back what was there. */
+/** One press lowers only the heaviest choices, and the next one gives back what was there. */
 function toggleFaster(): void {
-  const on = isFaster(state.config, settingValue)
-  const undo = on ? parseUndo(storedFaster()) ?? { launch: {}, settings: { upscaler_mode: SHARP } } : undoFor(profileChanges(state.config, settingValue, FASTER))
-  try { if (on) localStorage.removeItem(fasterKey); else localStorage.setItem(fasterKey, JSON.stringify(undo)) } catch { /* the press still works */ }
-  applyPreset(on ? undo : FASTER, l('Same look, more FPS', 'Mesma beleza, mais FPS'))
+  const name = l('More FPS', 'Mais FPS')
+  const undo = isFaster(state.config, settingValue) ? parseUndo(storedFaster()) : null
+  if (undo) {
+    try { localStorage.removeItem(fasterKey) } catch { /* the press still works */ }
+    applyPreset(undo, name)
+    return
+  }
+  const edit = fasterEdit(settingValue)
+  try { localStorage.setItem(fasterKey, JSON.stringify(undoFor(profileChanges(state.config, settingValue, edit)))) } catch { /* the press still works */ }
+  applyPreset(edit, name)
 }
 
 function labCard(): string {
@@ -438,6 +451,8 @@ function labCard(): string {
   const limit = (s: Session) => ({ cap: l('FPS limit', 'Limite de FPS'), gpu: l('Card', 'Placa'), cpu: l('CPU', 'Processador') })[limitedBy(s)!] ?? '—'
   const sharp = settingValue('upscaler_mode') === SHARP
   const faster = isFaster(state.config, settingValue)
+  // Already that light by the player's own choice: there is nothing to take away or to give back.
+  const offerFaster = state.hardware?.vendorId === 0x10de && (!faster || !!parseUndo(storedFaster()))
   const finer = settingValue('texture_detail') === FINER
   const spread = state.config.launch.moreTranslators
   const turbo = state.config.launch.fastEngine && !state.config.launch.autopilot && !auto
@@ -449,11 +464,11 @@ function labCard(): string {
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
     ${sharingRow()}
-    ${state.hardware?.vendorId === 0x10de ? `<div class="pilot-row${sharing ? '' : ' lab-first'}"><div><b>${esc(l('Same look, more FPS', 'Mesma beleza, mais FPS'))}</b>
-    <p class="profile-note">${esc(l('Draws fewer points and lets DLSS Quality rebuild the rest, with frame generation at 2x. Textures, trees, light and distance stay as they are. Press again to go back. Takes effect the next time you play.',
-      'Desenha menos pontos e o DLSS em Qualidade completa o resto, com a geração de quadros em 2x. Texturas, árvores, luz e distância ficam como estão. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
+    ${offerFaster ? `<div class="pilot-row${sharing ? '' : ' lab-first'}"><div><b>${esc(l('More FPS', 'Mais FPS'))}</b>
+    <p class="profile-note">${esc(l('Lowers only the heaviest choices: Series S instead of Series X, objects at 100% instead of 125%, DLSS Quality and frame generation at 2x. Textures, trees, light and people are not touched. The picture changes a little. Press again to go back. Takes effect the next time you play.',
+      'Baixa só o que mais pesa: Series S em vez de Series X, objetos em 100% em vez de 125%, DLSS em Qualidade e geração de quadros em 2x. Não mexe nos ajustes de texturas, árvores, luz e pessoas. A imagem muda um pouco. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${faster ? ' primary' : ''}" id="loq-faster" data-loq="faster" aria-pressed="${faster}">${esc(faster ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}
-    <div class="pilot-row${sharing || state.hardware?.vendorId === 0x10de ? '' : ' lab-first'}"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
+    <div class="pilot-row${sharing || offerFaster ? '' : ' lab-first'}"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
     <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. It turns itself off after the game.',
       'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
     <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>

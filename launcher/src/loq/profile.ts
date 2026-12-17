@@ -149,13 +149,18 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
 /** What the lab turns on is the player's choice, so a level leaves it alone: the output's full size, and textures one level finer. */
 export const SHARP = 'native'
 /**
- * The picture the player approved, for less. At 1920x1080 without enlarging and
- * with six pictures to each real one, the LOQ used 5.5 to 6.7 GB of 5.15 and fell
- * to 9 FPS. Quality draws 1280x720, 44% of the points, and DLSS rebuilds the rest
- * with its default model. Textures, trees, light and distance are not touched.
+ * The heaviest choices come down to what a 6 GB card was made for: Series S
+ * instead of Series X, objects detailed at 100% instead of 125%, DLSS Quality
+ * instead of drawing every point, and one generated picture. It never raises
+ * anything. Textures, trees, light and people stay. The picture does change.
  */
-export const FASTER: Edit = { launch: { dlssPreset: 'default' }, settings: { upscaler: 'dlss', upscaler_mode: 'quality', frame_generation: '2x' } }
-export const isFaster = (config: Config, value: (key: string) => string): boolean => !profileChanges(config, value, FASTER).length
+export function fasterEdit(value: (key: string) => string): Edit {
+  const settings: Record<string, string> = { upscaler: 'dlss', frame_generation: '2x' }
+  if (!['quality', 'balanced', 'performance', 'ultra performance'].includes(value('upscaler_mode'))) settings.upscaler_mode = 'quality'
+  if (parseFloat(value('draw_scale')) > 100) settings.draw_scale = '100%'
+  return { launch: { console: 'series-s', dlssPreset: 'default' }, settings }
+}
+export const isFaster = (config: Config, value: (key: string) => string): boolean => !profileChanges(config, value, fasterEdit(value)).length
 export const FINER = '1 level down'
 const COARSE = '2 levels down'
 /** Objects keep their detail further out and small ones stay. The draw distance then only moves the grass. */

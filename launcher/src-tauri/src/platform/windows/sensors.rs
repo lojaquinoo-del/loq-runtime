@@ -237,6 +237,7 @@ struct Gpu {
     power_limit: Option<Query<c_uint>>,
     temperature: Option<QueryKind<c_uint>>,
     clock: Option<QueryKind<c_uint>>,
+    held: Option<Query<u64>>,
 }
 // SAFETY: NVML is thread safe and its device handles are process-wide.
 unsafe impl Send for Gpu {}
@@ -288,6 +289,9 @@ impl Gpu {
                 power_limit: symbol(library, c"nvmlDeviceGetEnforcedPowerLimit"),
                 temperature: symbol(library, c"nvmlDeviceGetTemperature"),
                 clock: symbol(library, c"nvmlDeviceGetClockInfo"),
+                // The second name is the one of drivers before 535.
+                held: symbol(library, c"nvmlDeviceGetCurrentClocksEventReasons")
+                    .or_else(|| symbol(library, c"nvmlDeviceGetCurrentClocksThrottleReasons")),
             })
         }
     }
@@ -322,6 +326,7 @@ impl Gpu {
             temperature: self.query_kind(self.temperature, TEMPERATURE_GPU),
             watts: self.query(self.power).map_or_else(|e| e, watts),
             watts_limit: self.query(self.power_limit).map_or_else(|e| e, watts),
+            held: self.query(self.held).map_or_else(|e| e, |bits| Reading::ok(bits as f64, NVML)),
             vram_used: memory.as_ref().map_or_else(Clone::clone, |m| Reading::ok(m.used as f64, NVML)),
             vram_total: memory.as_ref().map_or_else(Clone::clone, |m| Reading::ok(m.total as f64, NVML)),
         }
@@ -335,6 +340,7 @@ struct GpuSample {
     temperature: Reading,
     watts: Reading,
     watts_limit: Reading,
+    held: Reading,
     vram_used: Reading,
     vram_total: Reading,
 }
@@ -344,7 +350,7 @@ impl GpuSample {
         let none = || Reading::missing(status, NVML);
         Self {
             usage: none(), mhz: none(), memory_mhz: none(), temperature: none(),
-            watts: none(), watts_limit: none(), vram_used: none(), vram_total: none(),
+            watts: none(), watts_limit: none(), held: none(), vram_used: none(), vram_total: none(),
         }
     }
 }
@@ -492,6 +498,7 @@ pub fn sample() -> Sample {
         gpu_temperature: gpu.temperature,
         gpu_watts: gpu.watts,
         gpu_watts_limit: gpu.watts_limit,
+        gpu_held: gpu.held,
         vram_used: gpu.vram_used,
         vram_total: gpu.vram_total,
         on_battery,

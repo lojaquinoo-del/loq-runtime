@@ -309,3 +309,12 @@ blocos de 32 MB em placas de 6 GB. Comparar no Laboratório com a 2.9.2 em cenas
 `sharing.rs` manda a última partida (`Session` sem `others` e sem caminhos), o modelo do PC e até 600 linhas de medição do motor.
 Desligado de fábrica e fora dos perfis. Servidor: `servidor/index.php` na Hostinger do dono (rustic-olive-goat-96.hostingersite.com),
 grava em `domains/<site>/relatorios/AAAA-MM-DD/`, fora do `public_html`. Não há leitura pública: ler pela conta da Hostinger.
+
+### 2.12.0: o notebook se segura
+Relatórios recebidos em 17/12. Motor próprio, 44 min: 93 °C, 35,4 W em média com a placa em 93%, processador a 2,26 GHz, 10,1 FPS. Motor
+turbo, 11 min na cidade: 89 °C, 27,7 W, 1,68 GHz, 8,7 FPS (médias incluem menus). O 15IAX9E tem a 4050 de 65 W. Menor RAM livre:
+0,2 GB; memória confirmável: 361 MB. Ajustes eram os do predefinido "Quality": Series X, draw_scale 125%, texturas full, nativo, FG 4x.
+Revisão: o `translate_ghz` baixo, que atribuí a espera, pode ser só o processador lento. E a queda da 2.8.0 para a 2.9.0 coincide com
+a troca para esses ajustes: não dá para culpar a 0.7.7. A 2.12.0 mede calor, energia e bateria só durante o jogo (motivos da NVML).
+Kelvaroq 0.3.1-test.46 (GPL-3.0): mesma família; nos testes públicos, uma RTX 4050 de notebook fez 25,6 FPS em Series S, DLSS
+Performance, pessoas 20%, distância 50%. Não troca de motor: sem vantagem medida para 6 GB.

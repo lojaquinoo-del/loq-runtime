@@ -95,6 +95,22 @@ pub struct Session {
     /// Where the engine's work per frame went, the dearest first.
     #[serde(default)]
     pub steps: Vec<Step>,
+    /// Only while the game's world was on screen: percent of the readings where
+    /// heat, or the power limit, held the card back, and those on battery.
+    #[serde(default)]
+    pub held_heat: Option<f64>,
+    #[serde(default)]
+    pub held_power: Option<f64>,
+    #[serde(default)]
+    pub on_battery: Option<f64>,
+    #[serde(default)]
+    pub play_watts: Option<f64>,
+    #[serde(default)]
+    pub watts_limit: Option<f64>,
+    #[serde(default)]
+    pub play_gpu_mhz: Option<f64>,
+    #[serde(default)]
+    pub play_cpu_mhz: Option<f64>,
     pub others: Vec<Share>,
     pub boosted: bool,
     /// The settings used, as `key=value`.
@@ -212,6 +228,14 @@ struct Totals {
     pilot_steps: u64,
     pilot_lightest: u64,
     damaged_records: u64,
+    playing: bool,
+    held_heat: Mean,
+    held_power: Mean,
+    on_battery: Mean,
+    play_watts: Mean,
+    watts_limit: Mean,
+    play_gpu_mhz: Mean,
+    play_cpu_mhz: Mean,
 }
 
 fn least(old: Option<f64>, new: f64) -> Option<f64> {
@@ -278,6 +302,7 @@ impl Totals {
         } else if text.contains(" ms/frame (") {
             // "15.9 fps, 62.7 ms/frame (23.4 ms preparing: ...), 6311 draws/frame; ..."
             let draws = text.split_once(" draws/frame").and_then(|(head, _)| head.rsplit(' ').next()?.parse::<f64>().ok());
+            self.playing = draws.is_some_and(|draws| draws >= 1000.0);
             // A menu or a loading screen draws next to nothing.
             if draws.is_some_and(|n| n >= 500.0) {
                 self.draws.add(draws);
@@ -320,6 +345,17 @@ impl Totals {
         self.watts.add(sample.gpu_watts.value);
         self.cpu.add(sample.cpu_usage.value);
         self.mhz.add(sample.cpu_mhz.value);
+        if self.playing {
+            // NVML: 0x8 and 0x40 hardware slowdown, 0x20 driver heat limit; 0x4 and 0x80 power.
+            let share = |mask: u64| sample.gpu_held.value.map(|bits| if bits as u64 & mask != 0 { 100.0 } else { 0.0 });
+            self.held_heat.add(share(0x68));
+            self.held_power.add(share(0x84));
+            self.on_battery.add(sample.on_battery.map(|on| if on { 100.0 } else { 0.0 }));
+            self.play_watts.add(sample.gpu_watts.value);
+            self.watts_limit.add(sample.gpu_watts_limit.value);
+            self.play_gpu_mhz.add(sample.gpu_mhz.value);
+            self.play_cpu_mhz.add(sample.cpu_mhz.value);
+        }
         if let Some(value) = sample.gpu_temperature.value {
             self.temperature = most(self.temperature, value);
         }
@@ -349,7 +385,7 @@ impl Totals {
         steps.truncate(24);
         let share = |total: f64| round(total / f64::from(self.rounds.max(1)));
         let mut others: Vec<_> = self.programs.iter()
-            .filter(|(name, _)| !matches!(name.as_str(), "vodka.exe" | "loq-runtime.exe"))
+            .filter(|(name, _)| !matches!(name.as_str(), "vodka.exe" | "larp.exe" | "loq-runtime.exe"))
             .map(|(name, total)| Share { name: name.clone(), cpu: share(*total) })
             .filter(|program| program.cpu >= 1.0)
             .collect();
@@ -378,13 +414,20 @@ impl Totals {
             cpu: self.cpu.get(),
             cpu_mhz: self.mhz.get(),
             ram_free_min: self.ram_free,
-            engine_cpu: self.programs.get("vodka.exe").map(|total| share(*total)),
+            engine_cpu: self.programs.get("vodka.exe").or_else(|| self.programs.get("larp.exe")).map(|total| share(*total)),
             others,
             commit_free_min_mb: self.commit_free,
             damaged_file: self.damaged.clone(),
             damaged_records: self.damaged_records,
             pilot_moves: self.pilot_steps.saturating_sub(1),
             pilot_lightest: self.pilot_lightest,
+            held_heat: self.held_heat.get(),
+            held_power: self.held_power.get(),
+            on_battery: self.on_battery.get(),
+            play_watts: self.play_watts.get(),
+            watts_limit: self.watts_limit.get(),
+            play_gpu_mhz: self.play_gpu_mhz.get(),
+            play_cpu_mhz: self.play_cpu_mhz.get(),
             ..Session::default()
         }
     }
@@ -627,5 +670,21 @@ mod tests {
         assert!(recorder.finish(temp.path(), true, vec!["a=b".into()]).unwrap());
         let read: Session = serde_json::from_slice(&fs::read(path(temp.path())).unwrap()).unwrap();
         assert_eq!((read.fps, read.boosted, read.settings), (Some(30.0), true, vec!["a=b".to_string()]));
+    }
+
+    #[test]
+    fn heat_power_and_battery_count_only_in_the_world() {
+        let mut totals = Totals::default();
+        let mut sample = crate::platform::sensors::sample();
+        sample.gpu_held = crate::sensors::Reading::ok(0x24 as f64, "");
+        sample.on_battery = Some(false);
+        totals.sample(&sample);
+        assert_eq!(totals.finish().held_heat, None);
+        totals.line("INFO larp_gpu::host: 8.0 fps, 1.0 ms/frame (9.0 ms preparing: copies 0.0 ms), 8000 draws/frame; dropped");
+        totals.sample(&sample);
+        sample.gpu_held = crate::sensors::Reading::ok(0.0, "");
+        totals.sample(&sample);
+        let s = totals.finish();
+        assert_eq!((s.held_heat, s.held_power, s.on_battery), (Some(50.0), Some(50.0), Some(0.0)));
     }
 }

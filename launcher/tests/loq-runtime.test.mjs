@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { FASTER, FULL_TREES, isFaster, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
+import { fasterEdit, FULL_TREES, isFaster, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
 import { causes, limitedBy, perMinute, reportText, testDone, verdict } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
@@ -207,15 +207,26 @@ test('the sharper picture stays when a level is applied', () => {
   assert.equal(city.settings.upscaler_mode, 'quality')
 })
 
-test('more FPS changes only the DLSS drawing and the generated frames, and goes back', () => {
-  const was = { upscaler: 'dlss', upscaler_mode: 'native', frame_generation: '4x', texture_detail: '1 level down', lod_scale: '0.75' }
-  const config = { launch: { dlssPreset: 'M' } }
-  assert.equal(isFaster(config, key => was[key]), false)
-  const changes = profileChanges(config, key => was[key], FASTER)
-  assert.deepEqual(changes.map(c => c.key).sort(), ['dlssPreset', 'frame_generation', 'upscaler_mode'])
-  const undo = undoFor(changes)
-  assert.deepEqual(parseUndo(JSON.stringify(undo)), { launch: { dlssPreset: 'M' }, settings: { upscaler_mode: 'native', frame_generation: '4x' } })
-  const now = { ...was, ...FASTER.settings }
-  assert.equal(isFaster({ launch: FASTER.launch }, key => now[key]), true)
-  assert.equal(now.texture_detail, '1 level down')
+test('more FPS lowers only the heaviest choices, never raises one, and goes back', () => {
+  const was = { upscaler: 'dlss', upscaler_mode: 'native', frame_generation: '4x', draw_scale: '125%', texture_detail: 'full', lod_scale: '0.75' }
+  const config = { launch: { dlssPreset: 'M', console: 'series-x' } }
+  const value = key => was[key]
+  assert.equal(isFaster(config, value), false)
+  const edit = fasterEdit(value)
+  const changes = profileChanges(config, value, edit)
+  assert.deepEqual(changes.map(c => c.key).sort(), ['console', 'dlssPreset', 'draw_scale', 'frame_generation', 'upscaler_mode'])
+  const undo = parseUndo(JSON.stringify(undoFor(changes)))
+  assert.deepEqual(undo, { launch: { dlssPreset: 'M', console: 'series-x' }, settings: { upscaler_mode: 'native', frame_generation: '4x', draw_scale: '125%' } })
+  const now = { ...was, ...edit.settings }
+  assert.equal(isFaster({ launch: edit.launch }, key => now[key]), true)
+  const light = { ...was, upscaler_mode: 'performance', draw_scale: '50%', frame_generation: '2x' }
+  assert.equal('upscaler_mode' in fasterEdit(key => light[key]).settings || 'draw_scale' in fasterEdit(key => light[key]).settings, false)
+})
+
+test('a hot card far under its power, and a game on battery, are told first', () => {
+  const s = { others: [], damagedFile: null, gpu: 93, gpuTemperature: 93, gpuWatts: 35.4, settings: [] }
+  assert.equal(causes(s)[0], 'heat')
+  assert.equal(causes({ ...s, playWatts: 63, wattsLimit: 65 }).includes('heat'), false)
+  assert.equal(causes({ ...s, gpuTemperature: 70, heldHeat: 40 })[0], 'heat')
+  assert.equal(causes({ ...s, gpuTemperature: 60, onBattery: 100 })[0], 'battery')
 })

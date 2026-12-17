@@ -15,13 +15,19 @@ export interface Session {
   pilotMoves: number; pilotLightest: number
   longHitches: number; draws: number | null; prepareMs: number | null; movedMb: number | null
   playSeconds: number; idleCopiesMb: number | null; ownCopies: [number, number] | null; trials: Trial[]; steps: { name: string; ms: number }[]
+  heldHeat?: number | null; heldPower?: number | null; onBattery?: number | null
+  playWatts?: number | null; wattsLimit?: number | null; playGpuMhz?: number | null; playCpuMhz?: number | null
   others: { name: string; cpu: number }[]; boosted: boolean; settings: string[]
 }
 
 /** What held the game back, worst first. Only from what was measured. */
-export type Cause = 'file' | 'commit' | 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
+export type Cause = 'battery' | 'heat' | 'file' | 'commit' | 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
 export function causes(s: Session): Cause[] {
   const found: Cause[] = []
+  if ((s.onBattery ?? 0) >= 20) found.push('battery')
+  // The driver says it, or the card was hot and far below the power it may use.
+  if ((s.heldHeat ?? 0) >= 10 || ((s.gpuTemperature ?? 0) >= 87 && (s.gpu ?? 0) >= 60 &&
+    (s.playWatts ?? s.gpuWatts ?? Infinity) < 0.75 * (s.wattsLimit ?? 60))) found.push('heat')
   if (s.damagedFile) found.push('file')
   // Windows can refuse memory to any program from here on.
   if (s.commitFreeMinMb != null && s.commitFreeMinMb < 1536) found.push('commit')
@@ -80,6 +86,7 @@ export function reportText(s: Session, version: string, gpu: string): string {
     `raio-x (ms por quadro, somando threads): ${s.steps.map(step => `${step.name} ${step.ms}`).join(' · ') || '-'}`,
     ...s.trials.map(t => `teste ${t.arm}: ${t.fps} fps contra ${t.baseFps} · melhor em ${t.faster} de ${t.turns} · travadas ${t.long} contra ${t.baseLong} · vram ${t.cardMb} contra ${t.baseCardMb} MB`),
     `gpu: ${show(s.gpu, '%')} · ${show(s.gpuWatts, ' W')} · max ${show(s.gpuTemperature, ' C')}`,
+    `jogando: ${show(s.playWatts ?? null)} de ${show(s.wattsLimit ?? null, ' W')} · placa ${show(s.playGpuMhz ?? null, ' MHz')} · cpu ${show(s.playCpuMhz ?? null, ' MHz')} · segurada por calor ${show(s.heldHeat ?? null, '%')} · por energia ${show(s.heldPower ?? null, '%')} · na bateria ${show(s.onBattery ?? null, '%')}`,
     `cpu: ${show(s.cpu, '%')} · jogo ${show(s.engineCpu, '%')} · ${show(s.cpuMhz, ' MHz')}`,
     `ram livre minima: ${s.ramFreeMin == null ? '-' : (s.ramFreeMin / 2 ** 30).toFixed(1) + ' GB'}`,
     `memoria total livre minima: ${show(s.commitFreeMinMb, ' MB')}`,

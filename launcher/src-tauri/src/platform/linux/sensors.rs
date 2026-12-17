@@ -11,7 +11,7 @@ pub fn sample() -> Sample {
         cpu_usage: none(), cpu_mhz: none(), cpu_temperature: none(),
         ram_used: none(), ram_total: none(), commit_used: none(), commit_limit: none(),
         gpu_usage: none(), gpu_mhz: none(), gpu_memory_mhz: none(), gpu_temperature: none(),
-        gpu_watts: none(), gpu_watts_limit: none(), vram_used: none(), vram_total: none(),
+        gpu_watts: none(), gpu_watts_limit: none(), gpu_held: none(), vram_used: none(), vram_total: none(),
         on_battery: None,
     }
 }
