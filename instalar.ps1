@@ -6,7 +6,7 @@ function Install-Loq {
   $u = 'https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes'
   $t = Join-Path ([IO.Path]::GetTempPath()) ('loq-' + [guid]::NewGuid().ToString('N'))
   try {
-    if (Get-Process -Name 'vodka' -ErrorAction SilentlyContinue) {
+    if (Get-Process -Name 'vodka', 'larp' -ErrorAction SilentlyContinue) {
       Write-Host 'O jogo esta aberto. Salve, feche o jogo e rode o comando de novo. Nada foi alterado.' -ForegroundColor Yellow; return
     }
     $d = Join-Path (Join-Path $HOME 'Downloads') 'LOQ-Runtime-win64'
