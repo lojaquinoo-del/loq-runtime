@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { fasterEdit, FULL_TREES, isFaster, isHeavy, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
+import { fasterEdit, FULL_TREES, goalEdit, isFaster, isGoal, isHeavy, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
 import { causes, limitedBy, perMinute, reportText, testDone, verdict } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
@@ -227,6 +227,21 @@ test('more FPS lowers only the heaviest choices, never raises one, and goes back
   assert.equal(isFaster({ launch: { ...edit.launch, console: 'series-x' } }, key => now[key]), true)
   const light = { ...was, upscaler_mode: 'performance', draw_scale: '50%', frame_generation: '2x' }
   assert.equal('upscaler_mode' in fasterEdit(key => light[key]).settings || 'draw_scale' in fasterEdit(key => light[key]).settings, false)
+})
+
+test('the 30 FPS goal goes past More FPS, never raises a choice, and goes back', () => {
+  const was = { upscaler: 'dlss', upscaler_mode: 'native', frame_generation: '2x', draw_scale: '125%', crowd_density: 'default', traffic_density: '40%', texture_detail: 'full' }
+  const config = { launch: { dlssPreset: 'default', console: 'series-s' } }
+  const edit = goalEdit(key => was[key])
+  assert.deepEqual(edit.settings, { upscaler: 'dlss', frame_generation: '2x', upscaler_mode: 'balanced', draw_scale: '75%', crowd_density: '50%' })
+  const now = { ...was, ...edit.settings }
+  assert.equal(isGoal(config, key => was[key]), false)
+  assert.equal(isGoal(config, key => now[key]), true)
+  assert.equal(isFaster(config, key => now[key]), true)
+  const undo = parseUndo(JSON.stringify(undoFor(profileChanges(config, key => was[key], edit))))
+  assert.deepEqual(undo.settings, { upscaler_mode: 'native', draw_scale: '125%', crowd_density: 'default' })
+  const light = { ...now, upscaler_mode: 'performance', draw_scale: '50%', crowd_density: '25%', traffic_density: '25%' }
+  assert.equal(isGoal(config, key => light[key]), true)
 })
 
 test('a hot card far under its power, and a game on battery, are told first', () => {

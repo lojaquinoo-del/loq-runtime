@@ -136,7 +136,11 @@ impl Figures {
     /// drops as in VGLALALA's vodka-rdna 9cd83d07, even without refusals.
     fn pressure_floor(&self) -> u32 {
         if self.over_budget() {
-            MOST_PRESSURE
+            // LOQ Runtime: a 6 GB card is past its budget for whole games. Level 4
+            // takes two levels off what is in front of the camera, so a small
+            // overrun stops at 3, which takes one.
+            let small = self.system < SMALL_CARD && self.used - self.budget <= SMALL_OVERRUN;
+            if small { MOST_PRESSURE - 1 } else { MOST_PRESSURE }
         } else if self.budget != 0 && self.used > self.target() {
             CARD_OVER_MOST
         } else {
@@ -356,6 +360,8 @@ pub(crate) struct Sample {
 }
 
 pub(crate) const MOST_PRESSURE: u32 = 4;
+const SMALL_CARD: u64 = 6 << 30;
+const SMALL_OVERRUN: u64 = 768 << 20;
 /// The most the card past its target but within budget asks for (far and middle
 /// bands thinned, the nearest whole).
 const CARD_OVER_MOST: u32 = 2;
@@ -505,7 +511,7 @@ pub(crate) fn pressure_tick(frame: u64) {
             refused,
             shortage,
             card_over = card_floor != 0,
-            card_over_budget = card_floor == MOST_PRESSURE,
+            card_over_budget = card_floor > CARD_OVER_MOST,
             "streaming pressure: far streamed textures thinned to level {level} of {MOST_PRESSURE} (0: as the title \
              chooses); the nearest keep their detail longest"
         );
@@ -1238,6 +1244,20 @@ mod tests {
             }
         }
         assert_eq!(Figures { budget: 0, system: 0, used: GIB }.pressure_floor(), 0);
+    }
+
+    #[test]
+    fn a_small_overrun_on_a_six_gb_card_takes_one_level_off_the_nearest_not_two() {
+        let f = Figures { budget: 5152 << 20, system: 5152 << 20, used: 0 };
+        for (used_mb, floor) in [(5152_u64, 2), (5153, 3), (5920, 3), (5921, 4), (6777, 4)] {
+            assert_eq!(Figures { used: used_mb << 20, ..f }.pressure_floor(), floor, "{used_mb}");
+        }
+        // Refusals by the pool still ask for the most.
+        let mut p = Pressure::default();
+        let over = Sample { card_floor: 3, ..CALM };
+        assert_eq!(run(&mut p, over, 10_000), [1, 2, 3]);
+        assert_eq!(run(&mut p, Sample { card_floor: 3, ..PRESSED }, RAISE_FRAMES), [4]);
+        assert_eq!(run(&mut p, over, LOWER_FRAMES * 2), [3]);
     }
 
     #[test]

@@ -163,6 +163,20 @@ export function fasterEdit(value: (key: string) => string): Edit {
 /** Either console: the player may take the other light choices to Series X. */
 export const isFaster = (config: Config, value: (key: string) => string): boolean =>
   profileChanges(config, value, fasterEdit(value)).every(change => change.key === 'console')
+/**
+ * A step past More FPS, for the 30 FPS goal: fewer points drawn, fewer objects,
+ * people and cars, which spares the card, the CPU and the heat. Textures, trees
+ * and light stay. Like More FPS, it never raises anything.
+ */
+export function goalEdit(value: (key: string) => string): Edit {
+  const edit = fasterEdit(value)
+  if (!['balanced', 'performance', 'ultra performance'].includes(value('upscaler_mode'))) edit.settings.upscaler_mode = 'balanced'
+  for (const [key, most] of [['draw_scale', 75], ['crowd_density', 50], ['traffic_density', 50]] as const) {
+    if (!(parseFloat(value(key)) <= most)) edit.settings[key] = most + '%'
+  }
+  return edit
+}
+export const isGoal = (config: Config, value: (key: string) => string): boolean => !profileChanges(config, value, goalEdit(value)).length
 /** A 6 GB card drawing every point or objects past 100%: both real games like this stayed at 8 to 14 FPS. */
 export const isHeavy = (value: (key: string) => string): boolean =>
   value('upscaler_mode') === SHARP || parseFloat(value('draw_scale')) > 100
