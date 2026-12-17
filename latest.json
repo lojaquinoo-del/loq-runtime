@@ -1,20 +1,20 @@
 {
-  "tag_name": "v2.11.0",
+  "tag_name": "v2.12.0",
   "draft": false,
   "prerelease": false,
-  "name": "LOQ Runtime 2.11.0",
-  "body": "Novo no Laboratório: \"Enviar relatórios sozinho\". Depois de cada partida, o app manda o relatório pela internet, sem precisar copiar nada.\n\nVem desligado. Só envia se você ligar, e dá para desligar quando quiser. Vão FPS, memória, travadas, ajustes e modelo do computador. Não vão nomes, pastas, saves nem outros programas.\n\nInclui o Motor turbo da 2.10.0. A imagem não foi alterada.",
-  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.11.0",
+  "name": "LOQ Runtime 2.12.0",
+  "body": "O app agora mostra quando o notebook se segura: placa quente demais, falta de energia ou jogo na bateria. Aparece em \"Última partida\".\n\nO botão \"Mesma beleza, mais FPS\" virou \"Mais FPS\" e ficou mais forte: Series S em vez de Series X, objetos em 100% em vez de 125%, DLSS em Qualidade e geração de quadros em 2x. A imagem muda um pouco. Vem desligado, e outro clique volta ao que estava.\n\nSem clicar nele, seus ajustes de imagem ficam como estão.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.12.0",
   "assets": [
     {
       "name": "LOQ-Runtime-win64.zip",
-      "size": 37413798,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.11.0/LOQ-Runtime-win64.zip"
+      "size": 37441469,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.12.0/LOQ-Runtime-win64.zip"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 88,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.11.0/SHA256SUMS.txt"
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.12.0/SHA256SUMS.txt"
     }
   ]
 }
