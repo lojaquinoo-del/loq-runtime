@@ -180,11 +180,13 @@ function storeUndo(text: string | null): void {
 function changeLabel({ key }: Change): string {
   if (key === 'console') return t('Console profile')
   if (key === 'dlssInt8') return 'DLSS INT8'
+  if (key === 'autopilot') return l('Autopilot', 'Piloto automático')
   if (key === 'streamBudget') return l('Streaming limit', 'Limite de streaming de texturas')
   return t(state.definitions.get(key)?.label ?? key)
 }
 function choice(value: Change['to']): string {
   if (value === null) return 'Auto'
+  if (typeof value === 'boolean') return value ? l('On', 'Ligado') : l('Off', 'Desligado')
   if (typeof value === 'number') return num(value) + ' MB'
   return value === 'series-s' ? 'Series S' : value === 'series-x' ? 'Series X' : formatChoiceLabel(value)
 }
@@ -221,8 +223,8 @@ function profileCard(): string {
     ? l('Aims for more FPS on screen. 720p output, up to 40 real FPS and one generated frame between each pair. Controls respond a little later and it uses about 0.45 GB more video memory. Use it only if Lightest already holds 30 FPS.',
       'Busca mais FPS na tela. Imagem em 720p, até 40 FPS reais e um quadro gerado entre cada dois. O controle responde um pouco mais devagar e usa cerca de 0,45 GB a mais de memória de vídeo. Use só se o Mais leve já segurar 30 FPS.')
     : storedLevel() === 'beauty'
-    ? l('City, with a better picture: Full HD output with the DLSS or FSR of your card, finer textures, better trees, and roads and objects detailed further away. Generates one frame between each pair. People, cars and shadows stay reduced. It uses more video memory. Go back to City if it stutters.',
-      'O Cidade com imagem melhor: saída em Full HD com o DLSS ou o FSR da sua placa, texturas mais finas, árvores melhores, e estrada e objetos detalhados até mais longe. Gera um quadro entre cada dois. Pessoas, carros e sombras continuam reduzidos. Usa mais memória de vídeo. Volte para o Cidade se travar.')
+    ? l('City, with a better picture: Full HD output with the DLSS or FSR of your card, finer textures, better trees, and roads and objects detailed further away. Generates one frame between each pair. The autopilot stays off, so the distance does not drop during the game. People, cars and shadows stay reduced. It uses more video memory. Go back to City if it stutters.',
+      'O Cidade com imagem melhor: saída em Full HD com o DLSS ou o FSR da sua placa, texturas mais finas, árvores melhores, e estrada e objetos detalhados até mais longe. Gera um quadro entre cada dois. O piloto automático fica desligado, para a distância não cair durante o jogo. Pessoas, carros e sombras continuam reduzidos. Usa mais memória de vídeo. Volte para o Cidade se travar.')
     : storedLevel() === 'city'
     ? l('For drops in busy streets. Same picture and textures as Lightest, with fewer people and cars and shorter draw distance to free the CPU. Some of these settings are experimental: go back to Lightest if something looks wrong.',
       'Para quedas nas ruas cheias. Mesma imagem e textura do Mais leve, com menos pessoas e carros e menor distância de visão, para aliviar o processador. Parte destes ajustes é experimental: volte para o Mais leve se algo ficar estranho.')

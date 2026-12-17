@@ -1,8 +1,9 @@
 import type { Config, Hardware, LaunchOptions, Values } from '../types'
 
-type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget'
+type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget' | 'autopilot' | 'dlssPreset'
+type Value = string | number | boolean | null
 export interface Edit { launch: Partial<Pick<LaunchOptions, LaunchKey>>; settings: Values }
-export interface Change { key: string; kind: 'launch' | 'setting'; from: string | number | null; to: string | number | null }
+export interface Change { key: string; kind: 'launch' | 'setting'; from: Value; to: Value }
 
 export type Level = 'balanced' | 'lightest' | 'smooth' | 'city' | 'beauty'
 export type Tier = 'low' | 'mid'
@@ -88,6 +89,17 @@ export const LOQ_PROFILE: Edit = {
   },
 }
 
+const newRtx = (hw: Hardware) => hw.vendorId === 0x10de && /\bRTX\s*[45]0[5-9]0\b/i.test(hw.gpu ?? '')
+
+/**
+ * The autopilot aims at the FPS limit. With the limit at 40 a city never gets
+ * there, so it held 20% draw distance for 50 minutes and trees stayed in their
+ * dotted far form. DLSS model M is the one NVIDIA picks for Performance mode.
+ */
+function beautyLaunch(hw: Hardware): Edit['launch'] {
+  return { autopilot: false, ...(newRtx(hw) ? { dlssPreset: 'M' } : {}) }
+}
+
 /**
  * The lightest picture with the 30 FPS limit lifted to 40, and one generated
  * frame between each pair. 40 is the engine's own step between 30 and 60: a
@@ -95,7 +107,7 @@ export const LOQ_PROFILE: Edit = {
  * DLSS frame generation runs natively on RTX 40 and 50. Others use AMD's.
  */
 function smoothSettings(hw: Hardware): Values {
-  const native = hw.vendorId === 0x10de && /\bRTX\s*[45]0[5-9]0\b/i.test(hw.gpu ?? '')
+  const native = newRtx(hw)
   return { frame_rate: '40', frame_generation: '2x', frame_generator: native ? 'dlss' : 'fsr' }
 }
 
@@ -126,8 +138,12 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
   if (level === 'beauty') Object.assign(settings, BEAUTY)
   // In that drive 2x took nothing from the game's own FPS, in five turns of six.
   if (level === 'smooth' || level === 'beauty') Object.assign(settings, smoothSettings(hw!))
+  // At sea the card and the CPU reached 40, so nothing is gained by stopping there.
+  if (level === 'beauty') settings.frame_rate = '60'
   return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
-    streamBudget: tier === 'mid' ? null : level === 'city' ? CITY_STREAM : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
+    ...(level === 'beauty' ? beautyLaunch(hw!) : {}),
+    // 1000 MB in Better picture: 5.5 GB in use of 5.15 in the city.
+    streamBudget: tier === 'mid' ? null : level === 'city' || level === 'beauty' ? CITY_STREAM : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
 }
 
 /** What the lab turns on is the player's choice, so a level leaves it alone: the output's full size, and textures one level finer. */
@@ -140,7 +156,8 @@ export function withPicture(profile: Edit | null, value: (key: string) => string
   if (!profile) return null
   // The better picture has its own choices. They come in and go out with it.
   const own = BEAUTY.lighting_quality
-  if (profile.settings.lighting_quality === own || value('lighting_quality') === own) return profile
+  if (profile.settings.lighting_quality === own) return profile
+  if (value('lighting_quality') === own) return { ...profile, launch: { ...profile.launch, autopilot: true, dlssPreset: 'default' } }
   const kept: Values = {}
   if (value('upscaler_mode') === SHARP) kept.upscaler_mode = SHARP
   if (value('texture_detail') === FINER && profile.settings.texture_detail === COARSE) kept.texture_detail = FINER
@@ -148,7 +165,7 @@ export function withPicture(profile: Edit | null, value: (key: string) => string
 }
 
 // Every key that a profile may have replaced, in any level or tier.
-const KNOWN: Edit = { launch: LOQ_PROFILE.launch, settings: { ...LOQ_PROFILE.settings, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss' } }
+const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default' }, settings: { ...LOQ_PROFILE.settings, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss' } }
 
 /**
  * VODKA's estimate starts at 5.4 GB for Series S and ignores texture detail, so
@@ -188,7 +205,7 @@ export function parseUndo(text: string | null, profile = KNOWN): Edit | null {
   try {
     const edit = JSON.parse(text ?? '') as Edit
     const valid = (part: unknown, allowed: object) => !!part && typeof part === 'object' &&
-      Object.entries(part).every(([key, value]) => Object.hasOwn(allowed, key) && (key === 'streamBudget' ? value === null || (Number.isInteger(value) && Number(value) > 0) : typeof value === 'string'))
+      Object.entries(part).every(([key, value]) => Object.hasOwn(allowed, key) && (key === 'autopilot' ? typeof value === 'boolean' : key === 'streamBudget' ? value === null || (Number.isInteger(value) && Number(value) > 0) : typeof value === 'string'))
     if (!valid(edit?.launch, profile.launch) || !valid(edit?.settings, profile.settings)) return null
     return Object.keys(edit.launch).length + Object.keys(edit.settings).length ? edit : null
   } catch {

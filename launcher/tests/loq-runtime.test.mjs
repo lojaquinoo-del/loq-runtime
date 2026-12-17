@@ -95,7 +95,7 @@ test('City keeps the picture of Lightest and the other levels undo it', () => {
 test('Better picture raises what the card draws and keeps what spares the CPU', () => {
   const loq = card('NVIDIA GeForce RTX 4050 Laptop GPU', 6)
   const city = profileFor(loq, 'city'), beauty = profileFor(loq, 'beauty')
-  assert.deepEqual(beauty.launch, { ...city.launch, resolution: '1920x1080', streamBudget: 1000 })
+  assert.deepEqual(beauty.launch, { ...city.launch, resolution: '1920x1080', autopilot: false, dlssPreset: 'M' })
   for (const key of ['crowd_density', 'traffic_density', 'directional_shadow_quality', 'local_shadow_quality', 'bvh_quality']) assert.equal(beauty.settings[key], city.settings[key])
   assert.deepEqual([beauty.settings.texture_detail, beauty.settings.tree_quality, beauty.settings.lighting_quality], ['1 level down', 'default', 'medium'])
   assert.equal(withPicture(beauty, () => 'native'), beauty)
@@ -103,8 +103,16 @@ test('Better picture raises what the card draws and keeps what spares the CPU', 
   // Each way round, nothing of the other level stays.
   const keys = level => Object.keys(level.settings).filter(key => key !== 'frame_generator').sort() // Only read while it generates.
   assert.deepEqual(keys(beauty), keys(city))
-  assert.deepEqual([beauty.settings.upscaler, beauty.settings.draw_scale, beauty.settings.frame_rate, beauty.settings.frame_generation], ['dlss', '50%', '40', '2x'])
+  assert.deepEqual([beauty.settings.upscaler, beauty.settings.draw_scale, beauty.settings.frame_rate, beauty.settings.frame_generation], ['dlss', '50%', '60', '2x'])
   assert.equal(city.settings.frame_generation, 'off')
+  // Its autopilot and DLSS model go out with it, and only with it.
+  const left = withPicture(city, key => beauty.settings[key]).launch
+  assert.deepEqual([left.autopilot, left.dlssPreset], [true, 'default'])
+  assert.ok(!('autopilot' in withPicture(city, key => city.settings[key]).launch))
+  for (const old of [card('NVIDIA GeForce RTX 3050', 6), card('Radeon RX 7600', 8, 0x1002)]) assert.ok(!('dlssPreset' in profileFor(old, 'beauty').launch))
+  const undo = undoFor(profileChanges({ launch: { ...city.launch, autopilot: true, dlssPreset: 'default' } }, key => city.settings[key], beauty))
+  assert.deepEqual([undo.launch.autopilot, undo.launch.dlssPreset], [true, 'default'])
+  assert.deepEqual(parseUndo(JSON.stringify(undo)), undo)
 })
 
 test('the session report only blames what was measured', () => {

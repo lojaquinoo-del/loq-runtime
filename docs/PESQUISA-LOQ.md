@@ -255,3 +255,18 @@ Arquivo com o código de 21 projetos, entre eles VODKA e LarpCity, e as discuss�
 ### 2.7.0, em teste
 - Bonito: distância de 40% para 50%, 2x e limite de 40. O teste automático se desliga depois da partida com resultado.
 - Comparar com o Cidade: FPS com objetos parecidos, `card_mb`, travadas por minuto e a imagem em movimento.
+
+## Partida de 17/12/2026, 02:15 (2.7.0, Bonito)
+
+50 minutos. FPS mediano de 22,3 no mundo, cerca de 45 na tela: o 2x gerou em 251 de 272 medições. O jogador achou mais bonito e
+fluido, mas árvores e cabelo continuam pontilhados (vídeo).
+
+- **Erro nosso:** o limite de 40 fez o piloto automático buscar 35 FPS, que a cidade não alcança. Ele foi para 30% em 02:18:15 e
+  ficou em 20% a maior parte do tempo. Os 50% do Bonito não foram testados. Ligado à H6.
+- No mar o jogo encostou no limite de 40.
+- Memória: até 5,55 GB de 5,15 na cidade, com a pressão no nível 4.
+- Travadas: 4,1 s em 02:18 e 1,3 s em 02:32, as duas esperando shader. Entre 02:59 e 03:04, de 0,3 a 0,8 s sem causa no registro.
+
+### 2.8.0, em teste
+- Bonito sem piloto, limite de 60, modelo M do DLSS (RTX 40 e 50) e streaming em 850 MB. Sair do Bonito religa o piloto.
+- Comparar: pontinhos nas árvores e no cabelo no mesmo lugar, FPS com objetos parecidos e `card_mb`.
