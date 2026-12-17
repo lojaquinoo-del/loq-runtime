@@ -304,3 +304,8 @@ FPS mediano 7,35 com 8.194 objetos. bind.tables: 8,4 us por chamada na 2.8.0, 22
 O motor oficial 0.7.7 é compilado com PGO; o nosso, não. Mesmo digest do tradutor (1700ed7c...), então o cache de shaders serve aos
 dois. A 2.10.0 leva o oficial como `larp.exe` ("Motor turbo"). Perde raio-X, piloto automático, teste automático, `insertq` nativo e
 blocos de 32 MB em placas de 6 GB. Comparar no Laboratório com a 2.9.2 em cenas com objetos parecidos.
+
+### 2.11.0: relatórios na nuvem
+`sharing.rs` manda a última partida (`Session` sem `others` e sem caminhos), o modelo do PC e até 600 linhas de medição do motor.
+Desligado de fábrica e fora dos perfis. Servidor: `servidor/index.php` na Hostinger do dono (rustic-olive-goat-96.hostingersite.com),
+grava em `domains/<site>/relatorios/AAAA-MM-DD/`, fora do `public_html`. Não há leitura pública: ler pela conta da Hostinger.

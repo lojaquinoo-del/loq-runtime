@@ -303,6 +303,36 @@ function undoProfile(): void {
 let session: Session | null = null
 let past: Session[] = []
 let sessionFor: boolean | undefined
+interface Sharing { on: boolean; sent: number; failed: boolean }
+let sharing: Sharing | null = null
+let sharingBusy = false
+
+async function toggleSharing(): Promise<void> {
+  if (!sharing || sharingBusy) return
+  sharingBusy = true
+  draw('loq-lab', labCard())
+  try {
+    sharing = await invoke<Sharing>('set_report_sharing', { on: !sharing.on })
+  } catch {
+    setNotice(l('Could not change the report setting.', 'Não foi possível mudar o envio de relatórios.'), true)
+  }
+  sharingBusy = false
+  draw('loq-lab', labCard())
+  el('loq-share')?.focus()
+}
+
+function sharingRow(): string {
+  if (!sharing) return ''
+  const when = sharing.sent ? new Date(sharing.sent * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+  const state = sharingBusy ? l('Sending…', 'Enviando…') : !sharing.on ? ''
+    : sharing.failed ? l('The last report was not sent. The next game sends its own.', 'O último relatório não foi enviado. O da próxima partida vai normalmente.')
+    : when ? l(`Last report sent: ${when}.`, `Último relatório enviado: ${when}.`) : l('Nothing sent yet.', 'Nada enviado ainda.')
+  return `<div class="pilot-row lab-first"><div><b>${esc(l('Send reports by itself', 'Enviar relatórios sozinho'))}</b>
+    <p class="profile-note">${esc(l('After each game, sends the report to the creator of LOQ Runtime, to find what holds the FPS on each computer. It goes with FPS, memory, freezes, the settings used and the model of the computer, under a random number. Names, folders, saves and other programs do not go. Reports are deleted after about 90 days. Turning it on also sends the last game.',
+      'Depois de cada partida, manda o relatório para o criador do LOQ Runtime, para descobrir o que segura o FPS em cada computador. Vão FPS, memória, travadas, ajustes usados e modelo do computador, com um número aleatório. Não vão nomes, pastas, saves nem outros programas. Os relatórios são apagados depois de cerca de 90 dias. Ao ligar, a última partida também é enviada.'))}</p>
+    ${state ? `<p class="profile-note" role="status">${esc(state)}</p>` : ''}</div>
+    <button type="button" class="btn sm${sharing.on ? ' primary' : ''}" id="loq-share" data-loq="share" aria-pressed="${sharing.on}"${sharingBusy ? ' disabled' : ''}>${esc(sharing.on ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>`
+}
 
 /** Read when the page opens and each time a game ends. */
 async function refreshSession(): Promise<void> {
@@ -311,6 +341,7 @@ async function refreshSession(): Promise<void> {
   sessionFor = active
   try { session = await invoke<Session | null>('last_session') } catch { session = null }
   try { past = await invoke<Session[]>('session_history') } catch { past = [] }
+  try { sharing = await invoke<Sharing>('report_sharing') } catch { sharing = null }
   if (!active) endTest()
 }
 
@@ -417,11 +448,12 @@ function labCard(): string {
     esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${s.settings.includes('autolab=on') ? esc(l(' · Automatic test', ' · Teste automático')) : ''}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${s.settings.includes('fast_engine=on') ? esc(l(' · Turbo engine', ' · Motor turbo')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
-    ${state.hardware?.vendorId === 0x10de ? `<div class="pilot-row lab-first"><div><b>${esc(l('Same look, more FPS', 'Mesma beleza, mais FPS'))}</b>
+    ${sharingRow()}
+    ${state.hardware?.vendorId === 0x10de ? `<div class="pilot-row${sharing ? '' : ' lab-first'}"><div><b>${esc(l('Same look, more FPS', 'Mesma beleza, mais FPS'))}</b>
     <p class="profile-note">${esc(l('Draws fewer points and lets DLSS Quality rebuild the rest, with frame generation at 2x. Textures, trees, light and distance stay as they are. Press again to go back. Takes effect the next time you play.',
       'Desenha menos pontos e o DLSS em Qualidade completa o resto, com a geração de quadros em 2x. Texturas, árvores, luz e distância ficam como estão. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${faster ? ' primary' : ''}" id="loq-faster" data-loq="faster" aria-pressed="${faster}">${esc(faster ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}
-    <div class="pilot-row${state.hardware?.vendorId === 0x10de ? '' : ' lab-first'}"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
+    <div class="pilot-row${sharing || state.hardware?.vendorId === 0x10de ? '' : ' lab-first'}"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
     <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. It turns itself off after the game.',
       'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
     <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
@@ -601,6 +633,7 @@ export const dashboardPage: Page = {
         draw('loq-lab', labCard())
         el('loq-spread')?.focus()
       }
+      if (action === 'share') void toggleSharing()
       if (action === 'turbo') {
         const launch = state.config.launch
         const on = launch.fastEngine && !launch.autopilot && !launch.autolab

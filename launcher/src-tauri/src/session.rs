@@ -1,5 +1,5 @@
 //! The last game in numbers: what the engine logs about frames and video
-//! memory, plus this computer's own readings. Nothing leaves the computer.
+//! memory, plus this computer's own readings. It leaves the computer only through `crate::sharing`.
 use crate::sensors::Sample;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, fs, path::{Path, PathBuf}, sync::{Arc, Mutex, mpsc}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
@@ -396,6 +396,7 @@ fn path(base: &Path) -> PathBuf {
 
 /// Measures from the start of the game until `finish`.
 pub struct Recorder {
+    lines: Mutex<crate::sharing::Lines>,
     totals: Arc<Mutex<Totals>>,
     started: Instant,
     // Dropping the sender ends the thread at once.
@@ -421,11 +422,12 @@ impl Recorder {
                 round += 1;
             }
         });
-        Self { totals, started: Instant::now(), _stop: stop }
+        Self { lines: Mutex::default(), totals, started: Instant::now(), _stop: stop }
     }
 
     pub fn line(&self, text: &str) {
         self.totals.lock().unwrap().line(text);
+        self.lines.lock().unwrap().add(text);
     }
 
     /// A game that closed before any frame report leaves the older one alone.
@@ -440,6 +442,7 @@ impl Recorder {
         session.settings = settings;
         fs::write(path(base), serde_json::to_vec(&session)?)?;
         remember(base, session)?;
+        crate::sharing::after_game(base, self.lines.into_inner().unwrap().take());
         Ok(true)
     }
 }
@@ -468,9 +471,13 @@ pub fn session_history(state: tauri::State<'_, crate::Launcher>) -> Vec<Session>
     history(&state.base)
 }
 
+pub(crate) fn last(base: &Path) -> Option<Session> {
+    serde_json::from_slice(&fs::read(path(base)).ok()?).ok()
+}
+
 #[tauri::command]
 pub fn last_session(state: tauri::State<'_, crate::Launcher>) -> Option<Session> {
-    serde_json::from_slice(&fs::read(path(&state.base)).ok()?).ok()
+    last(&state.base)
 }
 
 #[cfg(test)]

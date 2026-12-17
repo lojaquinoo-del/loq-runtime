@@ -20,6 +20,7 @@ mod save_import;
 mod sensors;
 mod session;
 mod settings;
+mod sharing;
 mod shortcut;
 mod updater;
 mod window_state;
@@ -743,6 +744,8 @@ fn main() {
             sensors::top_programs,
             session::last_session,
             session::session_history,
+            sharing::report_sharing,
+            sharing::set_report_sharing,
             check_path,
             first_run::inspect_game_dir,
             save_config,
