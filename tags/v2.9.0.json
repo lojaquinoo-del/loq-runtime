@@ -1,0 +1,20 @@
+{
+  "tag_name": "v2.9.0",
+  "draft": false,
+  "prerelease": false,
+  "name": "LOQ Runtime 2.9.0",
+  "body": "Motor novo, sobre o VODKA 0.7.7: menos trabalho do processador em cada objeto, memória de vídeo reaproveitada e carregamento mais direto.\n\nReflexos: desligada a otimização que duplicava reflexos em placas NVIDIA.\n\nNa primeira vez, prepare os shaders antes de jogar. Todos serão refeitos e vai demorar. Deixe uns 12 GB livres no SSD.\n\nPassou nos testes do Windows, mas o efeito no jogo ainda não foi medido.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.9.0",
+  "assets": [
+    {
+      "name": "LOQ-Runtime-win64.zip",
+      "size": 25065719,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.9.0/LOQ-Runtime-win64.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 88,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.9.0/SHA256SUMS.txt"
+    }
+  ]
+}
