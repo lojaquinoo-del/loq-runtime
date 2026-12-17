@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.10.0",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.10.0",
+    "body": "Motor turbo: o mesmo motor da 2.9, na compilação oficial otimizada, que deve exigir menos do processador. Já vem ligado para quem joga sem o piloto automático.\n\nA imagem não foi alterada: mesmos shaders, texturas, resolução, árvores e luz.\n\nPara voltar ao motor anterior: Laboratório, botão \"Motor turbo\". Para voltar à versão inteira: menu da versão, Outras versões, 2.9.2.\n\nNa primeira vez, o jogo pode demorar um pouco mais para abrir. O ganho de FPS ainda não foi medido.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.10.0",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 37406119,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.10.0/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.10.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.9.2",
     "draft": false,
     "prerelease": false,
