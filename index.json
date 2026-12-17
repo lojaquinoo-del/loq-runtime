@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.8.0",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.8.0",
+    "body": "Nível Bonito: o piloto automático fica desligado, porque ele baixava a distância para 20% durante o jogo. Agora os 50% valem de verdade.\n\nDLSS: em placas RTX 40 e 50, o Bonito usa o modelo M, para tentar limpar os pontinhos das árvores e do cabelo.\n\nLimite do jogo em 60 FPS no Bonito, e menos memória de vídeo para o carregamento de texturas.\n\nDepois de atualizar, aplique o perfil Bonito de novo. O motor é o mesmo da 2.6.0. O efeito ainda não foi medido no jogo.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.8.0",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 22220814,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.8.0/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.8.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.7.0",
     "draft": false,
     "prerelease": false,
