@@ -1,0 +1,20 @@
+{
+  "tag_name": "v2.9.1",
+  "draft": false,
+  "prerelease": false,
+  "name": "LOQ Runtime 2.9.1",
+  "body": "Conserta a geração de quadros: ela estava presa em 6x, por uma escolha salva no menu que abre com a tecla Backspace. Agora cada partida começa no valor escolhido no LOQ Runtime (2x).\n\nBotão novo no Laboratório: \"Mesma beleza, mais FPS\". Usa o DLSS em Qualidade, em vez de desenhar todos os pontos da tela. Texturas, árvores, luz e distância ficam como estão. Clique de novo para voltar.\n\nO motor do jogo é o mesmo da 2.9.0. O ganho de FPS ainda não foi medido.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.9.1",
+  "assets": [
+    {
+      "name": "LOQ-Runtime-win64.zip",
+      "size": 25143103,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.9.1/LOQ-Runtime-win64.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 88,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.9.1/SHA256SUMS.txt"
+    }
+  ]
+}
