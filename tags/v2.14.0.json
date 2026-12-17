@@ -1,0 +1,20 @@
+{
+  "tag_name": "v2.14.0",
+  "draft": false,
+  "prerelease": false,
+  "name": "LOQ Runtime 2.14.0",
+  "body": "Piscadas: correção para carros, roupas e pessoas que perdiam a textura por um instante. Ela está no motor deste aplicativo, por isso o Motor oficial (turbo) vem desligado.\n\nQualidade: quando a memória de vídeo passa um pouco do limite, o motor tira menos detalhe do que está perto de você.\n\nMemória de vídeo: cópias pequenas ocupam menos espaço, se a sua placa e o driver aceitarem.\n\nNovo no Laboratório: \"Meta 30 FPS\", que vai além do Mais FPS e baixa a imagem. Só muda se você clicar, e volta no mesmo botão.\n\nAviso ao lado do Jogar quando a imagem estiver pesada para a placa, com o botão \"Ligar Mais FPS\".\n\nA correção das piscadas e a economia de memória ainda precisam ser confirmadas em jogo.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.14.0",
+  "assets": [
+    {
+      "name": "LOQ-Runtime-win64.zip",
+      "size": 37447712,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.14.0/LOQ-Runtime-win64.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 88,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.14.0/SHA256SUMS.txt"
+    }
+  ]
+}
