@@ -163,6 +163,9 @@ export function fasterEdit(value: (key: string) => string): Edit {
 /** Either console: the player may take the other light choices to Series X. */
 export const isFaster = (config: Config, value: (key: string) => string): boolean =>
   profileChanges(config, value, fasterEdit(value)).every(change => change.key === 'console')
+/** A 6 GB card drawing every point or objects past 100%: both real games like this stayed at 8 to 14 FPS. */
+export const isHeavy = (value: (key: string) => string): boolean =>
+  value('upscaler_mode') === SHARP || parseFloat(value('draw_scale')) > 100
 export const FINER = '1 level down'
 const COARSE = '2 levels down'
 /** Objects keep their detail further out and small ones stay. The draw distance then only moves the grass. */

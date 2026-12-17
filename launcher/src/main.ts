@@ -1,3 +1,4 @@
+import { drawHeavyHint } from './loq/faster'
 import { editRunner, resolvePendingImport, runRunnerAction } from './runner-actions'
 import type { DiagnosticLogLine, DiagnosticStatus } from './api/diagnostics'
 import { listenForProcessStatus } from './api/launcherShell'
@@ -599,3 +600,6 @@ void main().catch(error => {
   if (!el('notice')) mountShell()
   setNotice(error, true)
 })
+
+// The choices can change on any page, and by another window of the app's data folder.
+window.setInterval(drawHeavyHint, 1500)

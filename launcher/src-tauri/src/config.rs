@@ -116,7 +116,10 @@ pub struct LaunchOptions {
     /// performance threads only, so on a hybrid CPU the other cores stay out.
     pub more_translators: bool,
     /// Play with the official build of the same engine, compiled with a profile
-    /// of real play (`process::fast_engine`).
+    /// of real play (`process::fast_engine`). Saved under a new name since 2.14:
+    /// the official build has no fix for the blinking textures, so a choice made
+    /// before that fix must not carry over.
+    #[serde(rename = "officialEngine")]
     pub fast_engine: bool,
     /// The engine tries a few settings in turns during the game and compares them.
     pub autolab: bool,
@@ -199,7 +202,7 @@ impl Default for LaunchOptions {
             autopilot: true,
             texture_tidying: true,
             more_translators: false,
-            fast_engine: true,
+            fast_engine: false,
             autolab: false,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,

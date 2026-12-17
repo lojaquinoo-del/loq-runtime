@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { fasterEdit, FULL_TREES, isFaster, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
+import { fasterEdit, FULL_TREES, isFaster, isHeavy, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
 import { causes, limitedBy, perMinute, reportText, testDone, verdict } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
@@ -122,6 +122,11 @@ test('the session report only blames what was measured', () => {
   assert.deepEqual(causes({ ...empty, vramPeakMb: 5427, vramBudgetMb: 5120, cpu: 88, cpuMhz: 1800, others: [{ name: 'chrome.exe', cpu: 30 }] }), ['vram', 'others', 'clock'])
   assert.deepEqual(causes({ ...empty, damagedFile: 'levels.rpf', damagedRecords: 10, commitFreeMinMb: 286 }), ['file', 'commit'])
   assert.deepEqual(causes({ ...empty, commitFreeMinMb: 4000 }), [])
+  const heavy = { ...empty, vramPeakMb: 6777, vramBudgetMb: 5152, vramFull: 95, settings: ['upscaler_mode=native', 'draw_scale=125%'] }
+  assert.deepEqual(causes(heavy), ['heavy'])
+  assert.deepEqual(causes({ ...heavy, settings: ['upscaler_mode=quality', 'draw_scale=100%'] }), ['vram'])
+  assert.equal(isHeavy(key => ({ upscaler_mode: 'native' })[key] ?? 'default'), true)
+  assert.equal(isHeavy(key => ({ upscaler_mode: 'quality', draw_scale: '100%' })[key] ?? 'default'), false)
   assert.deepEqual(causes({ ...empty, worstFps: 11, gpu: 60 }), ['cpu'])
   assert.deepEqual(causes({ ...empty, worstFps: 20, gpu: 97 }), ['gpu'])
   assert.match(reportText(empty, '1.8.0', 'RTX 4050'), /fps: media 30 · pior trecho 30/)

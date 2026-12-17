@@ -325,3 +325,13 @@ Motor turbo + Mais FPS (Series S, objetos 100%, DLSS Quality, FG 2x): mediana 15
 das leituras; 89 °C; processador a 1,88 GHz. Com 4 a 6 mil objetos: 20,9 FPS até 10:50 e 15,1 depois (calor e memória subindo juntos).
 Textura borrada: a placa passou do orçamento por 35 a 680 MB e a pressão foi ao nível 4, que tira 2 níveis até das texturas próximas.
 Geometry subiu de 580 para 964 MB e RayTracing de 203 para 361. Próximo motor: no nível 4 poupar a faixa próxima, PGO próprio.
+
+### Sessões 2.13.0 (11:21 a 13:36) e 2.14.0: piscadas
+Mais FPS desligado nas duas: nativo, objetos 125%, texturas full. Series X: média 8,6 FPS, pico 6431 MB. Series S, 2 h: média 14,0,
+mediana final 11,0, pico 6777 MB de 5152, cheia em 95% do tempo, 90 °C, segurada por calor em 79% e por energia em 21%.
+Vídeo da caminhonete: a pintura some por 1 a 4 quadros seguidos, 12 vezes em 12 s, e volta. A peça fica; troca a textura.
+2.14.0, no motor próprio: PR #3327 (lixonik), que descarta guardados de texturas e buffers de uma lista anterior do D3D12; PR #3758
+(SlickAmogus), cópias menores que 64 KiB em páginas de 4 KiB (o autor mediu Copies 728 -> 396 MB em uma placa de 8 GB). Nenhum foi
+aceito ainda no VODKA nem testado na 4050: são a causa provável e uma economia provável. O #3040 ficou de fora: conflita com a 0.7.7.
+Se ainda piscar: LARP_LIGHTING_SPLIT e LARP_P11_SPLIT já vêm desligados na 0.7.7; o próximo teste é LARP_PROMOTE_BINDINGS=0, que
+refaz os shaders. O motor oficial não tem as correções, então a escolha dele volta desligada. Volta: `referencia/fps-2.12.0`.

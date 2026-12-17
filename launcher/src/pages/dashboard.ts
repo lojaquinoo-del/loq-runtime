@@ -4,7 +4,8 @@ import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
-import { fasterEdit, FINER, FULL_TREES, isFaster, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
+import { storedFaster, toggleFaster } from '../loq/faster'
+import { FINER, FULL_TREES, isFaster, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
 import {
   History, WINDOW_SECONDS, percentages, runs,
   type Machine, type Metric, type Reading, type Sample, type Status,
@@ -376,6 +377,7 @@ function advice(cause: Cause, s: Session): string {
     }
     case 'power': return l(`The card hit its power limit${s.wattsLimit == null ? '' : ` (${num(s.wattsLimit)} W)`} in ${num(s.heldPower ?? 0)}% of the game. The laptop's performance mode usually raises it: Fn + Q on the LOQ, until the light is red, with the charger plugged in.`,
       `A placa bateu no limite de energia${s.wattsLimit == null ? '' : ` (${num(s.wattsLimit)} W)`} em ${num(s.heldPower ?? 0)}% da partida. O modo desempenho do notebook costuma aumentar esse limite: no LOQ, Fn + Q até a luz ficar vermelha, com o carregador na tomada.`)
+    case 'heavy': return l('This game ran with the heaviest choices: full-size drawing or objects past 100%. They fill the memory and heat the card. Turn on More FPS in the Lab.', 'Esta partida rodou com os ajustes mais pesados: imagem no tamanho total ou objetos acima de 100%. Eles enchem a memória e esquentam a placa. Ligue o Mais FPS no Laboratório.')
     case 'file': return l(`The game file ${s.damagedFile} has a damaged part. The game can close when it reaches it. Copy this file again from your original.`, `O arquivo do jogo ${s.damagedFile} tem uma parte danificada. O jogo pode fechar ao chegar nela. Copie esse arquivo de novo a partir do seu original.`)
     case 'commit': return l('Windows almost ran out of total memory (RAM plus pagefile), which can close the game. Close other programs before playing.', 'O Windows quase ficou sem memória total (RAM e arquivo de paginação), o que pode fechar o jogo. Feche outros programas antes de jogar.')
     case 'vram': return l('Video memory filled up. Use Lightest or City, and close programs that use the card.', 'A memória de vídeo encheu. Use o Mais leve ou o Cidade e feche programas que usam a placa.')
@@ -426,25 +428,6 @@ function trialsTable(): string {
   return `<table class="profile-table lab"><thead><tr>${[l('Automatic test', 'Teste automático'), l('Without', 'FPS sem'), l('With', 'FPS com'), l('Difference', 'Diferença'), l('Video memory', 'Memória de vídeo'), l('Result', 'Resultado')].map(text => `<th scope="col">${esc(text)}</th>`).join('')}</tr></thead><tbody>${session.trials.map(trialRow).join('')}</tbody></table>`
 }
 
-const fasterKey = 'loq.fasterUndo'
-function storedFaster(): string | null {
-  try { return localStorage.getItem(fasterKey) } catch { return null }
-}
-
-/** One press lowers only the heaviest choices, and the next one gives back what was there. */
-function toggleFaster(): void {
-  const name = l('More FPS', 'Mais FPS')
-  const undo = isFaster(state.config, settingValue) ? parseUndo(storedFaster()) : null
-  if (undo) {
-    try { localStorage.removeItem(fasterKey) } catch { /* the press still works */ }
-    applyPreset(undo, name)
-    return
-  }
-  const edit = fasterEdit(settingValue)
-  try { localStorage.setItem(fasterKey, JSON.stringify(undoFor(profileChanges(state.config, settingValue, edit)))) } catch { /* the press still works */ }
-  applyPreset(edit, name)
-}
-
 function labCard(): string {
   const auto = state.config.launch.autolab
   const on = state.config.launch.textureTidying
@@ -457,7 +440,7 @@ function labCard(): string {
   const offerFaster = state.hardware?.vendorId === 0x10de && (!faster || !!parseUndo(storedFaster()))
   const finer = settingValue('texture_detail') === FINER
   const spread = state.config.launch.moreTranslators
-  const turbo = state.config.launch.fastEngine && !state.config.launch.autopilot && !auto
+  const turbo = state.config.launch.officialEngine && !state.config.launch.autopilot && !auto
   const trees = Object.entries(FULL_TREES).every(([key, value]) => settingValue(key) === value)
   const treed = (s: Session) => Object.entries(FULL_TREES).every(([key, value]) => s.settings.includes(`${key}=${value}`))
   const sharpened = (s: Session) => s.settings.includes('upscaler_mode=' + SHARP)
@@ -479,9 +462,9 @@ function labCard(): string {
       'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
     <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
     ${trialsTable()}
-    <div class="pilot-row"><div><b>${esc(l('Turbo engine', 'Motor turbo'))}</b>
-    <p class="profile-note">${esc(l('The same engine, compiled in a way that should ask less of the CPU. Uses the same shaders and the same picture settings. It works without the autopilot and the automatic test, so turning it on turns those off. Takes effect the next time you play.',
-      'O mesmo motor, compilado de um jeito que deve exigir menos do processador. Usa os mesmos shaders e os mesmos ajustes de imagem. Funciona sem o piloto automático e sem o teste automático: ao ligar, os dois são desligados. Vale a partir da próxima partida.'))}</p></div>
+    <div class="pilot-row"><div><b>${esc(l('Official engine (turbo)', 'Motor oficial (turbo)'))}</b>
+    <p class="profile-note">${esc(l('The official VODKA build, compiled in a way that should ask less of the CPU. It does not have this app’s fix for blinking cars, clothes and people, nor the one that saves video memory. It works without the autopilot and the automatic test, so turning it on turns those off. Takes effect the next time you play.',
+      'O motor oficial do VODKA, compilado de um jeito que deve exigir menos do processador. Não tem a correção deste aplicativo para carros, roupas e pessoas piscando, nem a que economiza memória de vídeo. Funciona sem o piloto automático e sem o teste automático: ao ligar, os dois são desligados. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${turbo ? ' primary' : ''}" id="loq-turbo" data-loq="turbo" aria-pressed="${turbo}">${esc(turbo ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
     <div class="pilot-row"><div><b>${esc(l('More cores', 'Mais núcleos'))}</b>
     <p class="profile-note">${esc(l('Uses 10 threads instead of 6 to translate the game for the card, so the efficiency cores help too. May raise the FPS in busy streets, or cause drops if the CPU is already full. Takes effect the next time you play.',
@@ -657,8 +640,8 @@ export const dashboardPage: Page = {
       if (action === 'share') void toggleSharing()
       if (action === 'turbo') {
         const launch = state.config.launch
-        const on = launch.fastEngine && !launch.autopilot && !launch.autolab
-        Object.assign(launch, on ? { fastEngine: false } : { fastEngine: true, autopilot: false, autolab: false })
+        const on = launch.officialEngine && !launch.autopilot && !launch.autolab
+        Object.assign(launch, on ? { officialEngine: false } : { officialEngine: true, autopilot: false, autolab: false })
         void saveConfig().catch(() => undefined) // saveConfig reports the error.
         drawProfile()
         draw('loq-lab', labCard())

@@ -1,3 +1,4 @@
+import { drawHeavyHint } from './loq/faster'
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { applyGraphicsPreset } from './graphics-presets'
@@ -160,6 +161,7 @@ function updateChrome(): void {
   if (consoleDot) consoleDot.hidden = !state.process?.active
 
   updateActionbar()
+  drawHeavyHint()
   if (state.tab !== 'Play') el('play-facts')?.setAttribute('hidden', '')
   const titleEl = el('topbar-title')
   const metaEl = el('topbar-meta')

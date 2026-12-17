@@ -2078,3 +2078,18 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   margin: 0;
   background: var(--raise);
 }
+
+.heavy-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 6px 12px;
+  margin-inline-start: auto;
+  color: var(--fg);
+  font-size: 13px;
+}
+
+.heavy-hint[hidden] {
+  display: none;
+}

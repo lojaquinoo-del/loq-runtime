@@ -54,3 +54,5 @@ Siga "Build from source" no README. Para o launcher: `pnpm install` e
 - Port Gellhorn (luannzin): troca de `monitorx` e `mwaitx` no lugar, em `crates/larp-loader/src/console_insn.rs`.
 - deVIant, a partir de CNF Larp e Darner-nomesh-patch: desenhos das sombras distantes deixados de fora, em `crates/larp-gpu/src/draw.rs`.
 - LarpCity (larpcity/larp): `insertq` por código nativo, em `crates/larp-loader/src/console_insn/insertq_thunk.rs`.
+- lixonik (skuza-oss/vodka #3327): descarta visões guardadas de uma lista anterior, em `crates/larp-gpu/src/draw.rs`.
+- SlickAmogus (skuza-oss/vodka #3758): cópias pequenas em páginas de 4 KiB, em `crates/larp-gpu/src/ownedslab.rs` e `shadow.rs`.

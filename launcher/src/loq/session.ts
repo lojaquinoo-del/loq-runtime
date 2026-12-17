@@ -21,7 +21,7 @@ export interface Session {
 }
 
 /** What held the game back, worst first. Only from what was measured. */
-export type Cause = 'battery' | 'heat' | 'power' | 'file' | 'commit' | 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
+export type Cause = 'battery' | 'heat' | 'power' | 'heavy' | 'file' | 'commit' | 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
 export function causes(s: Session): Cause[] {
   const found: Cause[] = []
   if ((s.onBattery ?? 0) >= 20) found.push('battery')
@@ -29,10 +29,12 @@ export function causes(s: Session): Cause[] {
   if ((s.heldHeat ?? 0) >= 10 || ((s.gpuTemperature ?? 0) >= 87 && (s.gpu ?? 0) >= 60 &&
     (s.playWatts ?? s.gpuWatts ?? Infinity) < 0.75 * (s.wattsLimit ?? 60))) found.push('heat')
   if ((s.heldPower ?? 0) >= 50) found.push('power')
+  if ((s.vramBudgetMb ?? Infinity) < 7168 && (s.vramFull ?? 0) >= 10 && s.settings.some(entry =>
+    entry === 'upscaler_mode=native' || (entry.startsWith('draw_scale=') && parseFloat(entry.slice(11)) > 100))) found.push('heavy')
   if (s.damagedFile) found.push('file')
   // Windows can refuse memory to any program from here on.
   if (s.commitFreeMinMb != null && s.commitFreeMinMb < 1536) found.push('commit')
-  if ((s.vramPeakMb ?? 0) > (s.vramBudgetMb ?? Infinity) || (s.vramFull ?? 0) >= 10) found.push('vram')
+  if (!found.includes('heavy') && ((s.vramPeakMb ?? 0) > (s.vramBudgetMb ?? Infinity) || (s.vramFull ?? 0) >= 10)) found.push('vram')
   if (s.others.reduce((sum, program) => sum + program.cpu, 0) >= 12) found.push('others')
   // Windows reports the average of all cores. Under load this CPU class runs well above 2.2 GHz.
   if ((s.cpu ?? 0) >= 50 && s.cpuMhz != null && s.cpuMhz < 2200) found.push('clock')
