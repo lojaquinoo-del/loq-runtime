@@ -114,6 +114,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_KEPT_MIPS_MB",
     "LARP_DSTORAGE_CACHE_GB",
     "LARP_PINGPONG_EXCHANGE",
+    "LARP_NVIDIA_MATERIAL_FLICKER",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -187,6 +188,12 @@ pub(super) fn build(
     // banks duplicates reflections on NVIDIA. Part of the translation's key, so
     // the preparation and the game must get the same value.
     child.env("LARP_PINGPONG_EXCHANGE", "0");
+    // skuza-oss/vodka #2749: clothes, plates and labels that change between frames on NVIDIA.
+    // Only this app's engine has it, and it is part of the translation's key, so the
+    // preparation and the game get it together. The engine itself checks for NVIDIA.
+    if !paths.larp_exe.file_name().is_some_and(|name| name.eq_ignore_ascii_case(super::runner::FAST_ENGINE)) {
+        child.env("LARP_NVIDIA_MATERIAL_FLICKER", "1");
+    }
     // Our engine picks 32 MB blocks by itself on cards under 7 GB. The official one has to be told.
     if kind == Kind::Play
         && paths.larp_exe.file_name().is_some_and(|name| name.eq_ignore_ascii_case(super::runner::FAST_ENGINE))

@@ -6,10 +6,10 @@
 //! the immediate samplers, and directly indexed heaps.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, LazyLock, OnceLock, RwLock};
 
 use larp_shader::emit::{ROOT_CBV_SPACE, SAMPLER_SPACE, USER_DATA_SPACE};
 use larp_shader::emit::host::PipelineDesc;
@@ -1048,6 +1048,23 @@ fn sun_tile_lean_compute_guard(shaders: &[Arc<Shader>]) -> bool {
     matches!(shaders, [cs] if cs.stage == "compute" && SUN_TILE_HASHES.contains(&cs.hash.as_str()))
 }
 
+// #2396 (obojeoboje, skuza-oss/vodka #2749): graphics shaders whose promoted
+// bindings made clothing, plates and labels change between frames on an RTX
+// 4070. A broad set from one card, not a list of proven bad shaders. Parsed
+// only when an NVIDIA user turns it on. No work on the draw path.
+const MATERIAL_PROFILE: &str = include_str!("nvidia_materials.txt");
+static MATERIAL_HASHES: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+    MATERIAL_PROFILE
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .flat_map(str::split_ascii_whitespace)
+        .collect()
+});
+
+fn material_lean(shaders: &[Arc<Shader>], host_nvidia: bool, materials: bool) -> bool {
+    host_nvidia && materials && shaders.iter().any(|s| s.stage != "compute" && MATERIAL_HASHES.contains(s.hash.as_str()))
+}
+
 /// #2810: enumerate complete stage translations in a fixed order. Each
 /// retry rebuilds the root layout and PSO from the original shader pair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -1121,7 +1138,16 @@ impl HostPipeline {
                 tracing::info!(?shaders, "sun-tile guard active: using unpromoted bindings");
             });
         }
-        let lean = if guarded { LeanStages::All } else { LeanStages::None };
+        static MATERIALS: LazyLock<bool> =
+            LazyLock::new(|| std::env::var("LARP_NVIDIA_MATERIAL_FLICKER").as_deref() == Ok("1"));
+        let material = !guarded && material_lean(shaders, larp_shader::emit::host_nvidia(), *MATERIALS);
+        if material {
+            static LOGGED: std::sync::Once = std::sync::Once::new();
+            LOGGED.call_once(|| {
+                tracing::info!(?shaders, "NVIDIA material flicker workaround: first pipeline using unpromoted bindings");
+            });
+        }
+        let lean = if guarded || material { LeanStages::All } else { LeanStages::None };
         let built = BuiltPipeline::build(shaders, g, quad, false, lean)?;
         // Derive bind-only metadata after all root-budget and fallback retries.
         for stage in &built.stages {
@@ -2648,6 +2674,31 @@ mod tests {
         masks.mark(64, true);
         masks.mark(u32::MAX, false);
         assert_eq!((masks.data, masks.rtas), (1 << 63, 1 << 63));
+    }
+
+    #[test]
+    fn material_profile_matches_the_tested_set_size_and_format() {
+        assert_eq!(MATERIAL_HASHES.len(), 948);
+        for hash in MATERIAL_HASHES.iter() {
+            assert_eq!(hash.len(), 16);
+            assert!(hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+        }
+    }
+
+    #[test]
+    fn material_workaround_requires_opt_in_and_nvidia_and_matches_either_graphics_stage() {
+        let other = "0000000000000000";
+        for shaders in [
+            [guard_shader("vertex", other), guard_shader("pixel", "00ae82eaf8b736cf")],
+            [guard_shader("mesh", "099794a36fed715e"), guard_shader("pixel", other)],
+            [guard_shader("vertex", "2261729d62078bd2"), guard_shader("pixel", other)],
+        ] {
+            assert!(material_lean(&shaders, true, true));
+            assert!(!material_lean(&shaders, false, true));
+            assert!(!material_lean(&shaders, true, false));
+        }
+        assert!(!material_lean(&[guard_shader("pixel", other)], true, true));
+        assert!(!material_lean(&[guard_shader("compute", "00ae82eaf8b736cf")], true, true));
     }
 
     #[test]
