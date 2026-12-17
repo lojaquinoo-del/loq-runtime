@@ -148,6 +148,14 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
 
 /** What the lab turns on is the player's choice, so a level leaves it alone: the output's full size, and textures one level finer. */
 export const SHARP = 'native'
+/**
+ * The picture the player approved, for less. At 1920x1080 without enlarging and
+ * with six pictures to each real one, the LOQ used 5.5 to 6.7 GB of 5.15 and fell
+ * to 9 FPS. Quality draws 1280x720, 44% of the points, and DLSS rebuilds the rest
+ * with its default model. Textures, trees, light and distance are not touched.
+ */
+export const FASTER: Edit = { launch: { dlssPreset: 'default' }, settings: { upscaler: 'dlss', upscaler_mode: 'quality', frame_generation: '2x' } }
+export const isFaster = (config: Config, value: (key: string) => string): boolean => !profileChanges(config, value, FASTER).length
 export const FINER = '1 level down'
 const COARSE = '2 levels down'
 /** Objects keep their detail further out and small ones stay. The draw distance then only moves the grass. */

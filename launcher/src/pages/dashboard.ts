@@ -4,7 +4,7 @@ import { saveConfig } from '../persistence'
 import { setNotice } from '../feedback'
 import { getLanguage, t } from '../i18n'
 import { confirmAction } from '../confirm'
-import { FINER, FULL_TREES, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
+import { FASTER, FINER, FULL_TREES, isFaster, parseUndo, profileChanges, profileFor, SHARP, undoFor, withPicture, type Change, type Level } from '../loq/profile'
 import {
   History, WINDOW_SECONDS, percentages, runs,
   type Machine, type Metric, type Reading, type Sample, type Status,
@@ -386,6 +386,19 @@ function trialsTable(): string {
   return `<table class="profile-table lab"><thead><tr>${[l('Automatic test', 'Teste automático'), l('Without', 'FPS sem'), l('With', 'FPS com'), l('Difference', 'Diferença'), l('Video memory', 'Memória de vídeo'), l('Result', 'Resultado')].map(text => `<th scope="col">${esc(text)}</th>`).join('')}</tr></thead><tbody>${session.trials.map(trialRow).join('')}</tbody></table>`
 }
 
+const fasterKey = 'loq.fasterUndo'
+function storedFaster(): string | null {
+  try { return localStorage.getItem(fasterKey) } catch { return null }
+}
+
+/** One press lowers only the two heaviest choices, and the next one gives back what was there. */
+function toggleFaster(): void {
+  const on = isFaster(state.config, settingValue)
+  const undo = on ? parseUndo(storedFaster()) ?? { launch: {}, settings: { upscaler_mode: SHARP } } : undoFor(profileChanges(state.config, settingValue, FASTER))
+  try { if (on) localStorage.removeItem(fasterKey); else localStorage.setItem(fasterKey, JSON.stringify(undo)) } catch { /* the press still works */ }
+  applyPreset(on ? undo : FASTER, l('Same look, more FPS', 'Mesma beleza, mais FPS'))
+}
+
 function labCard(): string {
   const auto = state.config.launch.autolab
   const on = state.config.launch.textureTidying
@@ -393,6 +406,7 @@ function labCard(): string {
   const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
   const limit = (s: Session) => ({ cap: l('FPS limit', 'Limite de FPS'), gpu: l('Card', 'Placa'), cpu: l('CPU', 'Processador') })[limitedBy(s)!] ?? '—'
   const sharp = settingValue('upscaler_mode') === SHARP
+  const faster = isFaster(state.config, settingValue)
   const finer = settingValue('texture_detail') === FINER
   const spread = state.config.launch.moreTranslators
   const trees = Object.entries(FULL_TREES).every(([key, value]) => settingValue(key) === value)
@@ -402,7 +416,11 @@ function labCard(): string {
     esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${s.settings.includes('autolab=on') ? esc(l(' · Automatic test', ' · Teste automático')) : ''}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
-    <div class="pilot-row lab-first"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
+    ${state.hardware?.vendorId === 0x10de ? `<div class="pilot-row lab-first"><div><b>${esc(l('Same look, more FPS', 'Mesma beleza, mais FPS'))}</b>
+    <p class="profile-note">${esc(l('Draws fewer points and lets DLSS Quality rebuild the rest, with frame generation at 2x. Textures, trees, light and distance stay as they are. Press again to go back. Takes effect the next time you play.',
+      'Desenha menos pontos e o DLSS em Qualidade completa o resto, com a geração de quadros em 2x. Texturas, árvores, luz e distância ficam como estão. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
+    <button type="button" class="btn sm${faster ? ' primary' : ''}" id="loq-faster" data-loq="faster" aria-pressed="${faster}">${esc(faster ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}
+    <div class="pilot-row${state.hardware?.vendorId === 0x10de ? '' : ' lab-first'}"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
     <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. It turns itself off after the game.',
       'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
     <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
@@ -588,6 +606,11 @@ export const dashboardPage: Page = {
         applyPreset({ launch: {}, settings: { texture_detail: settingValue('texture_detail') === FINER ? '2 levels down' : FINER } }, l('Better textures', 'Texturas melhores'))
         draw('loq-lab', labCard())
         el('loq-finer')?.focus()
+      }
+      if (action === 'faster') {
+        toggleFaster()
+        draw('loq-lab', labCard())
+        el('loq-faster')?.focus()
       }
       if (action === 'sharp') {
         applyPreset({ launch: {}, settings: { upscaler_mode: settingValue('upscaler_mode') === SHARP ? 'quality' : SHARP } }, l('Sharper picture', 'Imagem mais nítida'))

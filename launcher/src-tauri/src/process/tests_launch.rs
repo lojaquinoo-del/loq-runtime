@@ -798,3 +798,35 @@ fn powershell_quoting_doubles_every_quote_powershell_reads_as_one() {
         "'\u{2018}\u{2018}a\u{201A}\u{201A}b\u{201B}\u{201B}'"
     );
 }
+
+#[test]
+fn the_unlocker_goes_back_to_the_frame_generation_setting() {
+    let saved = r#"{"followGame":false,"mode":"fixed","multiplier":6,"dynamicTargetFrameRate":0,"version":13}"#;
+    assert_eq!(
+        mfg_following_game(saved).unwrap(),
+        r#"{"followGame":true,"mode":"fixed","multiplier":6,"dynamicTargetFrameRate":0,"version":13}"#
+    );
+    assert_eq!(
+        mfg_following_game("{\n  \"followGame\" : false\n}").unwrap(),
+        "{\n  \"followGame\" : true\n}"
+    );
+    for same in [
+        "",
+        "{}",
+        r#"{"followGame":true}"#,
+        r#"{"followGame"}"#,
+        r#"{"mode":"fixed"}"#,
+    ] {
+        assert_eq!(mfg_following_game(same), None, "{same}");
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let_mfg_follow_game(temp.path());
+    assert!(!temp.path().join(MFG_CHOICE).exists());
+    fs::write(temp.path().join(MFG_CHOICE), saved).unwrap();
+    let_mfg_follow_game(temp.path());
+    assert!(
+        fs::read_to_string(temp.path().join(MFG_CHOICE))
+            .unwrap()
+            .contains(r#""followGame":true"#)
+    );
+}

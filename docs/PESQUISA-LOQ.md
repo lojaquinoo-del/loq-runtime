@@ -283,3 +283,12 @@ quadro quebrado, mas em outro lugar. Não se sabe se foi a versão normal ou o T
   usam uma compilação guiada por perfil (PGO) que a nossa não tem.
 - Troca ping-pong desligada e divisão de iluminação agora opcional, por causa dos reflexos.
 - Comparar: FPS com objetos parecidos, `bind.heaps`, `card_mb`, tempo no nível 4 e travadas acima de 100 ms.
+
+### Sessão 2.9.0 (17/12/2026, 06:36 a 06:47): imagem aprovada, 9,5 FPS
+Desenho em 1920x1080 sem ampliar e 6 quadros apresentados por quadro real. O motor pedia 2x
+(`generated_each=1`); o 6x entrou às 04:35:17 na partida da 2.8.0 e ficou salvo: é a escolha do menu do MFG-Unlocker (Backspace),
+em `RTXMFG-Universal.json` (`followGame:false`). Na troca, o intervalo mediano entre quadros foi de 43,8-50 para 62,5 ms. FPS
+mediano 9,55 (p10 6,2; máximo 16,6), 4 FPS no pior trecho do vídeo. Placa em 5,5 a 6,7 GB de 5,15, pressão no nível 4 o tempo
+todo. Contra a 2.8.0: Textures +240 MB, AliasPool +200, FrameGen +65. Espera pela placa de 16 a 28 ms por quadro, antes 0.
+bind.tables 117 ms contra 37: excesso de memória ou regressão da 0.7.7, ainda sem separar. Com 10 mil desenhos acabaram os
+131.072 descritores avulsos e desenhos foram descartados: aumentar no próximo motor. A 2.9.1 devolve `followGame:true` ao abrir o jogo e traz o botão "Mesma beleza, mais FPS".

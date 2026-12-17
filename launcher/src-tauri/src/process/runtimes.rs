@@ -87,6 +87,35 @@ pub(super) fn mfg_menu_marked_seen(text: &str) -> Option<String> {
     Some(lines.join("\r\n") + "\r\n")
 }
 
+/// Where the unlocker keeps the multiplier picked in its own menu (Backspace).
+pub(super) const MFG_CHOICE: &str = "RTXMFG-Universal.json";
+
+/// `text` with `"followGame":false` turned to true, or `None` when nothing
+/// has to change. Only that word is touched: the unlocker reads its own layout.
+pub(super) fn mfg_following_game(text: &str) -> Option<String> {
+    const KEY: &str = "\"followGame\"";
+    let after = text.find(KEY)? + KEY.len();
+    let rest = text[after..].trim_start().strip_prefix(':')?.trim_start();
+    let tail = rest.strip_prefix("false")?;
+    let at = text.len() - rest.len();
+    Some(format!("{}true{tail}", &text[..at]))
+}
+
+/// The multiplier picked in the unlocker's menu stays saved and wins over the
+/// Frame generation setting: at 6x a real 9 FPS was shown as 48. Each game
+/// starts with the setting of LOQ Runtime.
+pub(super) fn let_mfg_follow_game(root: &Path) {
+    let path = root.join(MFG_CHOICE);
+    let Ok(text) = fs::read_to_string(&path) else {
+        return;
+    };
+    if let Some(following) = mfg_following_game(&text)
+        && let Err(error) = fs::write(&path, following)
+    {
+        eprintln!("could not write {}: {error}", path.display());
+    }
+}
+
 pub(super) fn mark_mfg_menu_seen(root: &Path) {
     // VODKA already configures the unlocker: keep its first-launch menu closed.
     let ini = root.join(MFG_UI_INI);

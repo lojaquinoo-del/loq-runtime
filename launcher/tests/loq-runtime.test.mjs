@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { FULL_TREES, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
+import { FASTER, FULL_TREES, isFaster, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
 import { causes, limitedBy, perMinute, reportText, testDone, verdict } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
@@ -205,4 +205,17 @@ test('the sharper picture stays when a level is applied', () => {
   assert.equal(withPicture(mid, () => '1 level down').settings.texture_detail, 'default')
   assert.equal(withPicture(null, () => 'native'), null)
   assert.equal(city.settings.upscaler_mode, 'quality')
+})
+
+test('more FPS changes only the DLSS drawing and the generated frames, and goes back', () => {
+  const was = { upscaler: 'dlss', upscaler_mode: 'native', frame_generation: '4x', texture_detail: '1 level down', lod_scale: '0.75' }
+  const config = { launch: { dlssPreset: 'M' } }
+  assert.equal(isFaster(config, key => was[key]), false)
+  const changes = profileChanges(config, key => was[key], FASTER)
+  assert.deepEqual(changes.map(c => c.key).sort(), ['dlssPreset', 'frame_generation', 'upscaler_mode'])
+  const undo = undoFor(changes)
+  assert.deepEqual(parseUndo(JSON.stringify(undo)), { launch: { dlssPreset: 'M' }, settings: { upscaler_mode: 'native', frame_generation: '4x' } })
+  const now = { ...was, ...FASTER.settings }
+  assert.equal(isFaster({ launch: FASTER.launch }, key => now[key]), true)
+  assert.equal(now.texture_detail, '1 level down')
 })

@@ -23,6 +23,8 @@ O resto de `crates/`, `apps/` e `shaders/` não mudou.
 | Preparação de shaders em prioridade baixa e com menos processos em PCs de até 16 GB | `platform/windows/launch.rs` |
 | Relatório da última partida | `launcher/src-tauri/src/session.rs`, `launcher/src/loq/session.ts` |
 | Modo de energia de máximo desempenho durante o jogo | `platform/windows/power.rs` |
+| Geração de quadros volta ao ajuste do app (o menu do MFG-Unlocker não fica por cima) | `launcher/src-tauri/src/process/runtimes.rs` |
+| Botão "Mesma beleza, mais FPS" | `launcher/src/loq/profile.ts`, `launcher/src/pages/dashboard.ts` |
 | Botão do piloto automático | `launcher/src/pages/dashboard.ts`, `src-tauri/src/process/environment.rs` |
 | Laboratório: histórico das partidas e teste da arrumação de texturas | `launcher/src-tauri/src/session.rs`, `launcher/src/pages/dashboard.ts` |
 | Testes | `launcher/tests/loq-runtime.test.mjs` e os módulos acima |
