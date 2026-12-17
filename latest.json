@@ -1,20 +1,20 @@
 {
-  "tag_name": "v2.15.0",
+  "tag_name": "v2.16.0",
   "draft": false,
   "prerelease": false,
-  "name": "LOQ Runtime 2.15.0",
-  "body": "Perfil Bonito refeito: objetos na distância completa, pessoas e carros em 65%, DLSS em Qualidade. Antes ele cortava os objetos para 50% e as pessoas para 25%, e a imagem caía muito.\n\nNovo perfil \"Fotos\": a imagem mais completa, no Series S. É pesado: em placa de 6 GB ficou entre 8 e 14 FPS.\n\nAviso ao lado do Jogar quando os ajustes se atrapalham, com o botão \"Arrumar para mim\", que aplica o perfil Bonito em um clique. Dá para desfazer no Painel.\n\nAplicar o Bonito ou o Fotos volta para o motor deste aplicativo, que tem a correção das piscadas.\n\nO motor e os shaders são os mesmos da 2.14.0.",
-  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.15.0",
+  "name": "LOQ Runtime 2.16.0",
+  "body": "Motor deste aplicativo: nova correção para roupas, placas e rótulos piscando em placas NVIDIA, trazida de uma proposta aberta no VODKA.\n\nMotor deste aplicativo: os tradutores que mandam os quadros para a placa ganham prioridade sobre o resto do jogo, para travar menos.\n\nNa primeira partida com o motor deste aplicativo, o jogo prepara os shaders de novo, uma vez só.\n\nAs duas mudanças ainda não foram aceitas no VODKA e ainda não foram medidas nesta placa.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.16.0",
   "assets": [
     {
       "name": "LOQ-Runtime-win64.zip",
-      "size": 37449459,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.15.0/LOQ-Runtime-win64.zip"
+      "size": 37580237,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.16.0/LOQ-Runtime-win64.zip"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 88,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.15.0/SHA256SUMS.txt"
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.16.0/SHA256SUMS.txt"
     }
   ]
 }
