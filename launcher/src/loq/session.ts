@@ -2,6 +2,10 @@ export interface Trial {
   arm: string; turns: number; faster: number; fps: number; baseFps: number
   long: number; baseLong: number; cardMb: number; baseCardMb: number
 }
+/** The automatic test ends with the game that gave its answer. `seen` is the `ended` of the last one handled. */
+export const testDone = (s: Pick<Session, 'ended' | 'trials'> | null, on: boolean, seen: number): boolean =>
+  on && !!s?.trials?.length && s.ended !== seen
+
 export interface Session {
   ended: number; seconds: number; fps: number | null; worstFps: number | null; slowFrameMs: number | null; hitches: number
   vramPeakMb: number | null; vramBudgetMb: number | null; vramFull: number | null

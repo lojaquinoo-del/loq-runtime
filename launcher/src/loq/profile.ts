@@ -42,6 +42,9 @@ const CITY_STREAM = 850
 // card was 0 ms: the CPU is what fills up. So City's picture was lowered for no
 // FPS. This gives back what the card draws and keeps what spares the CPU: few
 // draws, people, cars and shadow casters. Not yet measured in a game.
+// 50%: at 30% roads and trees only turned detailed right in front of the car. A
+// drive of an hour paid 32 ms a frame before any object and 1.8 ms per 1000, and
+// 75% with every small object cost 10%, so this should cost less than that.
 const BEAUTY: Values = {
   upscaler_mode: 'performance', // 960x544 for a 1920x1080 output, not 848x480 for 1280x720
   texture_detail: '1 level down',
@@ -50,7 +53,7 @@ const BEAUTY: Values = {
   hair_simulation_quality: 'default',
   decal_quality: 'default',
   particle_quality: 'default',
-  draw_scale: '40%',
+  draw_scale: '50%',
 }
 
 // Coming back from the lightest level must also undo its engine settings.
@@ -121,7 +124,8 @@ export function profileFor(hw: Hardware | undefined, level: Level): Edit | null 
   if (level === 'city' || level === 'beauty') Object.assign(settings, CITY_LOW, { draw_scale: CITY_DRAW, crowd_density: '25%', traffic_density: '25%' })
   if (light) settings.upscaler_mode = 'quality'
   if (level === 'beauty') Object.assign(settings, BEAUTY)
-  if (level === 'smooth') Object.assign(settings, smoothSettings(hw!))
+  // In that drive 2x took nothing from the game's own FPS, in five turns of six.
+  if (level === 'smooth' || level === 'beauty') Object.assign(settings, smoothSettings(hw!))
   return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
     streamBudget: tier === 'mid' ? null : level === 'city' ? CITY_STREAM : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
 }

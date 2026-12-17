@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { FULL_TREES, LOQ_PROFILE, isLightest, parseUndo, profileChanges, profileFor, tierFor, undoFor, withPicture } from '../src/loq/profile.ts'
-import { causes, limitedBy, perMinute, reportText, verdict } from '../src/loq/session.ts'
+import { causes, limitedBy, perMinute, reportText, testDone, verdict } from '../src/loq/session.ts'
 import { friendlyName, kindOf } from '../src/loq/programs.ts'
 import { History, percentages, runs, share } from '../src/loq/sensors.ts'
 
@@ -101,7 +101,10 @@ test('Better picture raises what the card draws and keeps what spares the CPU', 
   assert.equal(withPicture(beauty, () => 'native'), beauty)
   assert.equal(withPicture(city, key => beauty.settings[key]).settings.texture_detail, '2 levels down')
   // Each way round, nothing of the other level stays.
-  assert.deepEqual(Object.keys(beauty.settings).sort(), Object.keys(city.settings).sort())
+  const keys = level => Object.keys(level.settings).filter(key => key !== 'frame_generator').sort() // Only read while it generates.
+  assert.deepEqual(keys(beauty), keys(city))
+  assert.deepEqual([beauty.settings.upscaler, beauty.settings.draw_scale, beauty.settings.frame_rate, beauty.settings.frame_generation], ['dlss', '50%', '40', '2x'])
+  assert.equal(city.settings.frame_generation, 'off')
 })
 
 test('the session report only blames what was measured', () => {
@@ -168,6 +171,12 @@ test('the default theme is blue everywhere and the orange one cannot return', ()
 test('a test only has a winner when its turns agree', () => {
   const of = (turns, faster, fps, baseFps = 20) => verdict({ turns, faster, fps, baseFps })
   assert.deepEqual([of(2, 2, 30), of(4, 4, 24), of(4, 0, 16), of(4, 2, 20.4), of(4, 2, 23), of(4, 2, 17)], ['few', 'better', 'worse', 'same', 'mixed', 'mixed'])
+})
+
+test('the automatic test ends once per game that has its result', () => {
+  const s = { ended: 5, trials: [{}] }
+  assert.deepEqual([testDone(s, true, 0), testDone(s, true, 5), testDone(s, false, 0), testDone({ ended: 6, trials: [] }, true, 5), testDone(null, true, 0)],
+    [true, false, false, false, false])
 })
 
 test('full trees use values that the engine has', () => {

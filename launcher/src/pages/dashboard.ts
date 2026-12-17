@@ -10,7 +10,7 @@ import {
   type Machine, type Metric, type Reading, type Sample, type Status,
 } from '../loq/sensors'
 import { storedLevel, storeLevel } from '../loq/level'
-import { causes, limitedBy, perMinute, reportText, verdict, type Cause, type Session, type Trial } from '../loq/session'
+import { causes, limitedBy, perMinute, reportText, testDone, verdict, type Cause, type Session, type Trial } from '../loq/session'
 import { friendlyName, kindOf, type Program } from '../loq/programs'
 import { l } from '../loq/text'
 import { compactGpuName, el, formatChoiceLabel, selectedRuntimes, settingValue } from '../render'
@@ -221,8 +221,8 @@ function profileCard(): string {
     ? l('Aims for more FPS on screen. 720p output, up to 40 real FPS and one generated frame between each pair. Controls respond a little later and it uses about 0.45 GB more video memory. Use it only if Lightest already holds 30 FPS.',
       'Busca mais FPS na tela. Imagem em 720p, até 40 FPS reais e um quadro gerado entre cada dois. O controle responde um pouco mais devagar e usa cerca de 0,45 GB a mais de memória de vídeo. Use só se o Mais leve já segurar 30 FPS.')
     : storedLevel() === 'beauty'
-    ? l('City, with a better picture: Full HD output, finer textures and better light, trees and hair. People, cars and shadows stay reduced, because the CPU is what limits the FPS. It uses more video memory. Go back to City if it stutters.',
-      'O Cidade com imagem melhor: saída em Full HD, texturas mais finas e luz, árvores e cabelo melhores. Pessoas, carros e sombras continuam reduzidos, porque quem limita o FPS é o processador. Usa mais memória de vídeo. Volte para o Cidade se travar.')
+    ? l('City, with a better picture: Full HD output with the DLSS or FSR of your card, finer textures, better trees, and roads and objects detailed further away. Generates one frame between each pair. People, cars and shadows stay reduced. It uses more video memory. Go back to City if it stutters.',
+      'O Cidade com imagem melhor: saída em Full HD com o DLSS ou o FSR da sua placa, texturas mais finas, árvores melhores, e estrada e objetos detalhados até mais longe. Gera um quadro entre cada dois. Pessoas, carros e sombras continuam reduzidos. Usa mais memória de vídeo. Volte para o Cidade se travar.')
     : storedLevel() === 'city'
     ? l('For drops in busy streets. Same picture and textures as Lightest, with fewer people and cars and shorter draw distance to free the CPU. Some of these settings are experimental: go back to Lightest if something looks wrong.',
       'Para quedas nas ruas cheias. Mesma imagem e textura do Mais leve, com menos pessoas e carros e menor distância de visão, para aliviar o processador. Parte destes ajustes é experimental: volte para o Mais leve se algo ficar estranho.')
@@ -282,7 +282,7 @@ export async function applyProfile(): Promise<void> {
   if (fixGpu && wrongGpu()) return // the setup action already reported why
   setNotice(l('Profile applied.', 'Perfil aplicado.'))
   // Frame generation needs files from NVIDIA or AMD that a new installation lacks.
-  if (storedLevel() === 'smooth' && state.runtimesChecked) void installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
+  if ((storedLevel() === 'smooth' || storedLevel() === 'beauty') && state.runtimesChecked) void installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
   if (state.tab === 'Settings') views.refreshSettingsViewPreservingFocus()
   drawProfile()
 }
@@ -309,6 +309,27 @@ async function refreshSession(): Promise<void> {
   sessionFor = active
   try { session = await invoke<Session | null>('last_session') } catch { session = null }
   try { past = await invoke<Session[]>('session_history') } catch { past = [] }
+  if (!active) endTest()
+}
+
+const testKey = 'loq-test-seen'
+let testSeen: number | undefined
+
+/** One game is enough. Left on, the test kept the player's own options out of the next ones. */
+function endTest(): void {
+  if (testSeen === undefined) {
+    try { testSeen = Number(localStorage.getItem(testKey)) } catch { testSeen = 0 }
+  }
+  if (!testDone(session, state.config.launch.autolab, testSeen)) return
+  testSeen = session!.ended
+  try { localStorage.setItem(testKey, String(testSeen)) } catch { /* session only */ }
+  state.config.launch.autolab = false
+  void saveConfig().catch(() => undefined) // saveConfig reports the error.
+  setNotice(l('The automatic test has its result and was turned off.', 'O Teste automático já tem o resultado e foi desligado.'))
+  if (document.getElementById('loq-profile')) {
+    drawProfile()
+    draw('loq-lab', labCard())
+  }
 }
 
 function advice(cause: Cause, s: Session): string {
@@ -380,8 +401,8 @@ function labCard(): string {
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
     <div class="pilot-row lab-first"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
-    <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. Turn it off when you have the result.',
-      'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Desligue quando tiver o resultado.'))}</p></div>
+    <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. It turns itself off after the game.',
+      'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
     <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
     ${trialsTable()}
     <div class="pilot-row"><div><b>${esc(l('More cores', 'Mais núcleos'))}</b>

@@ -237,3 +237,21 @@ Arquivo com o código de 21 projetos, entre eles VODKA e LarpCity, e as discuss�
 - Blocos de 32 MB em vez de 64 para os buffers do quadro em placas com menos de 7 GB (`heaps.rs`). Base: 300 a 530 MB
   livres dentro dos blocos do motor com a placa até 161 MB acima do orçamento. Comparar `free_in_layer_heaps_mb` e
   `at_budget_samples`. Risco: mais criações de bloco. Volta ao anterior com `LARP_CARD_HEAP_MB=64`.
+
+## Partida de 17/12/2026, 00:45 (2.6.0, teste automático ligado de novo)
+
+64 minutos, 576 janelas de 5 s no mundo: FPS mediano de 23. Dois vídeos do jogador mostram árvores borradas.
+
+- `insertq`: nenhuma linha de contagem (menos de 65.536). Na 2.5.2 foram mais de 2 milhões em 19 minutos. Resolvido.
+- Custo do quadro nas voltas base: cerca de 32 ms fixos e 1,8 ms a cada 1000 objetos. Cortar objetos rende pouco: o alvo do
+  motor passa a ser a parte fixa.
+- Contra as bases vizinhas, mediana: árvores completas -10% (5 de 7 pioraram), geração 2x +5% (5 de 6), mais núcleos +4% (sem acordo),
+  sombras +4% (sem acordo), prioridade de gravação -1% (nenhum ganho).
+- Memória: até 01:36, de 4,8 a 4,9 GB de 5,15. Depois, na cidade cheia, até 5,2 GB. O bloco de 32 MB não acabou com a sobra
+  (230 a 530 MB livres nos blocos): efeito não demonstrado.
+- Travadas acima de 300 ms: 11, quase todas esperando shader novo.
+- Imagem: DLSS desligado (TAAU do jogo, saída 720p), texturas 2 níveis abaixo e distância de 30%. Ontem o DLSS estava ligado.
+
+### 2.7.0, em teste
+- Bonito: distância de 40% para 50%, 2x e limite de 40. O teste automático se desliga depois da partida com resultado.
+- Comparar com o Cidade: FPS com objetos parecidos, `card_mb`, travadas por minuto e a imagem em movimento.
