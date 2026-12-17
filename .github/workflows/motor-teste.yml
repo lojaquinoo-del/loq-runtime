@@ -32,7 +32,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory saida | Out-Null
           Copy-Item target\x86_64-pc-windows-msvc\release\vodka.exe saida\vodka-piloto.exe
-          Copy-Item scripts\piloto\* saida\
+          Copy-Item target\shader-replace saida\shader-replace -Recurse
       - uses: actions/upload-artifact@v4
         with:
           name: LOQ-Piloto-teste
