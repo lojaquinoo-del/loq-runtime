@@ -160,7 +160,9 @@ export function fasterEdit(value: (key: string) => string): Edit {
   if (parseFloat(value('draw_scale')) > 100) settings.draw_scale = '100%'
   return { launch: { console: 'series-s', dlssPreset: 'default' }, settings }
 }
-export const isFaster = (config: Config, value: (key: string) => string): boolean => !profileChanges(config, value, fasterEdit(value)).length
+/** Either console: the player may take the other light choices to Series X. */
+export const isFaster = (config: Config, value: (key: string) => string): boolean =>
+  profileChanges(config, value, fasterEdit(value)).every(change => change.key === 'console')
 export const FINER = '1 level down'
 const COARSE = '2 levels down'
 /** Objects keep their detail further out and small ones stay. The draw distance then only moves the grass. */

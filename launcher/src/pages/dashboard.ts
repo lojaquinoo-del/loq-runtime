@@ -374,6 +374,8 @@ function advice(cause: Cause, s: Session): string {
       return l(`The card got too hot (${num(s.gpuTemperature ?? 0)} °C) and slowed down to protect itself.${power} Raise the back of the laptop, clear the air vents and use the performance mode (Fn + Q on the LOQ).`,
         `A placa esquentou demais (${num(s.gpuTemperature ?? 0)} °C) e ficou mais lenta para se proteger.${power} Levante a parte de trás do notebook, libere as saídas de ar e use o modo desempenho (no LOQ, Fn + Q).`)
     }
+    case 'power': return l(`The card hit its power limit${s.wattsLimit == null ? '' : ` (${num(s.wattsLimit)} W)`} in ${num(s.heldPower ?? 0)}% of the game. The laptop's performance mode usually raises it: Fn + Q on the LOQ, until the light is red, with the charger plugged in.`,
+      `A placa bateu no limite de energia${s.wattsLimit == null ? '' : ` (${num(s.wattsLimit)} W)`} em ${num(s.heldPower ?? 0)}% da partida. O modo desempenho do notebook costuma aumentar esse limite: no LOQ, Fn + Q até a luz ficar vermelha, com o carregador na tomada.`)
     case 'file': return l(`The game file ${s.damagedFile} has a damaged part. The game can close when it reaches it. Copy this file again from your original.`, `O arquivo do jogo ${s.damagedFile} tem uma parte danificada. O jogo pode fechar ao chegar nela. Copie esse arquivo de novo a partir do seu original.`)
     case 'commit': return l('Windows almost ran out of total memory (RAM plus pagefile), which can close the game. Close other programs before playing.', 'O Windows quase ficou sem memória total (RAM e arquivo de paginação), o que pode fechar o jogo. Feche outros programas antes de jogar.')
     case 'vram': return l('Video memory filled up. Use Lightest or City, and close programs that use the card.', 'A memória de vídeo encheu. Use o Mais leve ou o Cidade e feche programas que usam a placa.')
@@ -467,7 +469,11 @@ function labCard(): string {
     ${offerFaster ? `<div class="pilot-row${sharing ? '' : ' lab-first'}"><div><b>${esc(l('More FPS', 'Mais FPS'))}</b>
     <p class="profile-note">${esc(l('Lowers only the heaviest choices: Series S instead of Series X, objects at 100% instead of 125%, DLSS Quality and frame generation at 2x. Textures, trees, light and people are not touched. The picture changes a little. Press again to go back. Takes effect the next time you play.',
       'Baixa só o que mais pesa: Series S em vez de Series X, objetos em 100% em vez de 125%, DLSS em Qualidade e geração de quadros em 2x. Não mexe nos ajustes de texturas, árvores, luz e pessoas. A imagem muda um pouco. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
-    <button type="button" class="btn sm${faster ? ' primary' : ''}" id="loq-faster" data-loq="faster" aria-pressed="${faster}">${esc(faster ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}
+    <button type="button" class="btn sm${faster ? ' primary' : ''}" id="loq-faster" data-loq="faster" aria-pressed="${faster}">${esc(faster ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>${faster ? `
+    <div class="pilot-row"><div><b>${esc(l('More FPS on Series X', 'Mais FPS no Series X'))}</b>
+    <p class="profile-note">${esc(l('Keeps the light choices above and plays as Series X, which asks for more video memory and can lower the FPS. Off, it plays as Series S.',
+      'Mantém as escolhas leves do Mais FPS e joga como Series X, que pede mais memória de vídeo e pode baixar o FPS. Desligado, joga como Series S.'))}</p></div>
+    <button type="button" class="btn sm${state.config.launch.console === 'series-x' ? ' primary' : ''}" id="loq-faster-x" data-loq="faster-x" aria-pressed="${state.config.launch.console === 'series-x'}">${esc(state.config.launch.console === 'series-x' ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}` : ''}
     <div class="pilot-row${sharing || offerFaster ? '' : ' lab-first'}"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
     <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. It turns itself off after the game.',
       'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
@@ -673,6 +679,12 @@ export const dashboardPage: Page = {
         toggleFaster()
         draw('loq-lab', labCard())
         el('loq-faster')?.focus()
+      }
+      if (action === 'faster-x') {
+        const x = state.config.launch.console === 'series-x'
+        applyPreset({ launch: { console: x ? 'series-s' : 'series-x' }, settings: {} }, x ? 'Series S' : 'Series X')
+        draw('loq-lab', labCard())
+        el('loq-faster-x')?.focus()
       }
       if (action === 'sharp') {
         applyPreset({ launch: {}, settings: { upscaler_mode: settingValue('upscaler_mode') === SHARP ? 'quality' : SHARP } }, l('Sharper picture', 'Imagem mais nítida'))

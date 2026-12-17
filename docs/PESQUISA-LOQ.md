@@ -318,3 +318,10 @@ Revisão: o `translate_ghz` baixo, que atribuí a espera, pode ser só o process
 a troca para esses ajustes: não dá para culpar a 0.7.7. A 2.12.0 mede calor, energia e bateria só durante o jogo (motivos da NVML).
 Kelvaroq 0.3.1-test.46 (GPL-3.0): mesma família; nos testes públicos, uma RTX 4050 de notebook fez 25,6 FPS em Series S, DLSS
 Performance, pessoas 20%, distância 50%. Não troca de motor: sem vantagem medida para 6 GB.
+
+### Sessão 2.12.0 (10:41 a 11:00) e 2.13.0: o salto
+Motor turbo + Mais FPS (Series S, objetos 100%, DLSS Quality, FG 2x): mediana 15,9 FPS (antes 8,3), travadas acima de 100 ms de 328 para
+45 por minuto, acima de 300 ms de 31 para 1. Placa: 41,6 W de um limite aplicado de 45,5 W, segurada por energia em 74% e por calor em 24%
+das leituras; 89 °C; processador a 1,88 GHz. Com 4 a 6 mil objetos: 20,9 FPS até 10:50 e 15,1 depois (calor e memória subindo juntos).
+Textura borrada: a placa passou do orçamento por 35 a 680 MB e a pressão foi ao nível 4, que tira 2 níveis até das texturas próximas.
+Geometry subiu de 580 para 964 MB e RayTracing de 203 para 361. Próximo motor: no nível 4 poupar a faixa próxima, PGO próprio.

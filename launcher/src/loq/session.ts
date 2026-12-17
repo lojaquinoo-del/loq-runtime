@@ -21,13 +21,14 @@ export interface Session {
 }
 
 /** What held the game back, worst first. Only from what was measured. */
-export type Cause = 'battery' | 'heat' | 'file' | 'commit' | 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
+export type Cause = 'battery' | 'heat' | 'power' | 'file' | 'commit' | 'vram' | 'others' | 'clock' | 'ram' | 'gpu' | 'cpu'
 export function causes(s: Session): Cause[] {
   const found: Cause[] = []
   if ((s.onBattery ?? 0) >= 20) found.push('battery')
   // The driver says it, or the card was hot and far below the power it may use.
   if ((s.heldHeat ?? 0) >= 10 || ((s.gpuTemperature ?? 0) >= 87 && (s.gpu ?? 0) >= 60 &&
     (s.playWatts ?? s.gpuWatts ?? Infinity) < 0.75 * (s.wattsLimit ?? 60))) found.push('heat')
+  if ((s.heldPower ?? 0) >= 50) found.push('power')
   if (s.damagedFile) found.push('file')
   // Windows can refuse memory to any program from here on.
   if (s.commitFreeMinMb != null && s.commitFreeMinMb < 1536) found.push('commit')

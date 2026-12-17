@@ -219,6 +219,7 @@ test('more FPS lowers only the heaviest choices, never raises one, and goes back
   assert.deepEqual(undo, { launch: { dlssPreset: 'M', console: 'series-x' }, settings: { upscaler_mode: 'native', frame_generation: '4x', draw_scale: '125%' } })
   const now = { ...was, ...edit.settings }
   assert.equal(isFaster({ launch: edit.launch }, key => now[key]), true)
+  assert.equal(isFaster({ launch: { ...edit.launch, console: 'series-x' } }, key => now[key]), true)
   const light = { ...was, upscaler_mode: 'performance', draw_scale: '50%', frame_generation: '2x' }
   assert.equal('upscaler_mode' in fasterEdit(key => light[key]).settings || 'draw_scale' in fasterEdit(key => light[key]).settings, false)
 })
@@ -229,4 +230,5 @@ test('a hot card far under its power, and a game on battery, are told first', ()
   assert.equal(causes({ ...s, playWatts: 63, wattsLimit: 65 }).includes('heat'), false)
   assert.equal(causes({ ...s, gpuTemperature: 70, heldHeat: 40 })[0], 'heat')
   assert.equal(causes({ ...s, gpuTemperature: 60, onBattery: 100 })[0], 'battery')
+  assert.deepEqual(causes({ ...s, gpuTemperature: 89, playWatts: 41.6, wattsLimit: 45.5, heldHeat: 24.1, heldPower: 73.9, gpu: 80 }), ['heat', 'power'])
 })
