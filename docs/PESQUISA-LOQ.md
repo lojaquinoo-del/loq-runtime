@@ -335,3 +335,5 @@ Vídeo da caminhonete: a pintura some por 1 a 4 quadros seguidos, 12 vezes em 12
 aceito ainda no VODKA nem testado na 4050: são a causa provável e uma economia provável. O #3040 ficou de fora: conflita com a 0.7.7.
 Se ainda piscar: LARP_LIGHTING_SPLIT e LARP_P11_SPLIT já vêm desligados na 0.7.7; o próximo teste é LARP_PROMOTE_BINDINGS=0, que
 refaz os shaders. O motor oficial não tem as correções, então a escolha dele volta desligada. Volta: `referencia/fps-2.12.0`.
+Também na 2.14.0: em placa de menos de 6 GB de orçamento, passar até 768 MB dele para a pressão no nível 3 (tira um nível das texturas
+próximas, não dois). E a "Meta 30 FPS": DLSS Equilibrado, objetos 70%, pessoas e carros 50%, Series S. Nada disso foi medido ainda.

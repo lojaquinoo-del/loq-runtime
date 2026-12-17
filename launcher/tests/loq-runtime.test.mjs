@@ -233,7 +233,7 @@ test('the 30 FPS goal goes past More FPS, never raises a choice, and goes back',
   const was = { upscaler: 'dlss', upscaler_mode: 'native', frame_generation: '2x', draw_scale: '125%', crowd_density: 'default', traffic_density: '40%', texture_detail: 'full' }
   const config = { launch: { dlssPreset: 'default', console: 'series-s' } }
   const edit = goalEdit(key => was[key])
-  assert.deepEqual(edit.settings, { upscaler: 'dlss', frame_generation: '2x', upscaler_mode: 'balanced', draw_scale: '75%', crowd_density: '50%' })
+  assert.deepEqual(edit.settings, { upscaler: 'dlss', frame_generation: '2x', upscaler_mode: 'balanced', draw_scale: '70%', crowd_density: '50%' })
   const now = { ...was, ...edit.settings }
   assert.equal(isGoal(config, key => was[key]), false)
   assert.equal(isGoal(config, key => now[key]), true)

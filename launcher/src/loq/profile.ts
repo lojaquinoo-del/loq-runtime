@@ -171,7 +171,7 @@ export const isFaster = (config: Config, value: (key: string) => string): boolea
 export function goalEdit(value: (key: string) => string): Edit {
   const edit = fasterEdit(value)
   if (!['balanced', 'performance', 'ultra performance'].includes(value('upscaler_mode'))) edit.settings.upscaler_mode = 'balanced'
-  for (const [key, most] of [['draw_scale', 75], ['crowd_density', 50], ['traffic_density', 50]] as const) {
+  for (const [key, most] of [['draw_scale', 70], ['crowd_density', 50], ['traffic_density', 50]] as const) {
     if (!(parseFloat(value(key)) <= most)) edit.settings[key] = most + '%'
   }
   return edit
