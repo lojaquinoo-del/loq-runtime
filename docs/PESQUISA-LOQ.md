@@ -375,3 +375,8 @@ próprio. "Fotos" também passa ao Series X. "Arrumar para mim" aplica o Series 
 Fora da cidade liso; na cidade 8 a 10 FPS, 6,5 a 6,9 GB, nível 4, cópias 742 MB (turbo), ~8.500 objetos por quadro.
 2.18.1: clicar no perfil já aplica; com Series X, Bonito ou Fotos, o Laboratório esconde Mais FPS, Meta 30, turbo, árvores e nítida,
 e o perfil volta as árvores ao padrão.
+
+### 2.18.2
+Partida 02:18 (2.18.1): Series X marcado desde a 2.18.0 mas nunca aplicado; a 2.18.1 escondeu as opções do Laboratório só por estar
+marcado, e o jogo rodou nativo, 125%, texturas completas, árvores completas e turbo (piscadas, 6,0 GB fora da cidade, 10,5 FPS).
+Agora o Laboratório só esconde as opções quando o perfil está de fato aplicado.
