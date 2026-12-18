@@ -1,0 +1,20 @@
+{
+  "tag_name": "v2.21.0",
+  "draft": false,
+  "prerelease": false,
+  "name": "LOQ Runtime 2.21.0",
+  "body": "Perfil Fotos = a imagem que você aprovou na manhã de 17/12: Series X, imagem inteira em Full HD, sem DLSS, sem ruído de ampliação, e 6 quadros na tela para cada um desenhado, como naquela partida. O movimento fica liso, mas o FPS real fica perto de 10, como era.\n\nOs outros perfis continuam com o máximo do próprio jogo, 4 quadros.\n\nO motor e os shaders são os mesmos da 2.16.0.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.21.0",
+  "assets": [
+    {
+      "name": "LOQ-Runtime-win64.zip",
+      "size": 37582271,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.21.0/LOQ-Runtime-win64.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 88,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.21.0/SHA256SUMS.txt"
+    }
+  ]
+}
