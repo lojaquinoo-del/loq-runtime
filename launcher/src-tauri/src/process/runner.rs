@@ -43,6 +43,24 @@ pub(super) fn fast_engine(config: &mut Config) -> bool {
     true
 }
 
+/// The engine's CPU switches that are off by default and change no shader, tried one per game.
+/// "base" runs none of them, so every round has its own comparison.
+pub(crate) const ENGINE_TRIALS: [(&str, Option<&str>); 5] = [
+    ("base", None),
+    ("texture_cache", Some("LARP_TEXTURE_AT_CACHE")),
+    ("scoped_barriers", Some("VODKA_SCOPED_BARRIERS")),
+    ("striped_sweep", Some("LARP_STRIPED_SWEEP")),
+    ("upload_tails", Some("LARP_UPLOAD_TAILS")),
+];
+
+/// The next trial, kept in its own file so the window's copy of the settings never resets it.
+fn engine_trial(base: &Path) -> usize {
+    let file = base.join("engine-trial.txt");
+    let now = fs::read_to_string(&file).ok().and_then(|text| text.trim().parse::<usize>().ok()).unwrap_or(0) % ENGINE_TRIALS.len();
+    let _ = fs::write(&file, ((now + 1) % ENGINE_TRIALS.len()).to_string());
+    now
+}
+
 fn used_settings(config: &Config) -> Vec<String> {
     let launch = &config.launch;
     let mut list = vec![
@@ -158,6 +176,11 @@ impl Runner {
         let ctx = LaunchContext::new(&mut config, kind)?;
         let root = runtime_dir(&config.paths.larp_exe)?;
         let fast = fast_engine(&mut config);
+        // The official build is not ours to change, so the trials need this app's engine.
+        let trial = (kind == Kind::Play && config.launch.engine_test && !fast).then(|| engine_trial(base));
+        if let Some(i) = trial {
+            config.launch.engine_trial_env = ENGINE_TRIALS[i].1;
+        }
         let launcher = crate::shortcut::launcher_path(&app)?;
         let installation = crate::instance::lock_runner(&app, &root, &launcher)?;
         let hardware = crate::hardware::detect();
@@ -188,6 +211,9 @@ impl Runner {
         let base = base.to_owned();
         let mut used = used_settings(&config);
         used.push(format!("fast_engine={}", if fast { "on" } else { "off" }));
+        if let Some(i) = trial {
+            used.push(format!("engine_trial={}", ENGINE_TRIALS[i].0));
+        }
         output.message(format!("Starting {}", kind.label()));
         thread::spawn(move || {
             output.note(format!(

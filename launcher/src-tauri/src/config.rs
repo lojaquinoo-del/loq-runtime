@@ -123,6 +123,11 @@ pub struct LaunchOptions {
     pub fast_engine: bool,
     /// The engine tries a few settings in turns during the game and compares them.
     pub autolab: bool,
+    /// One CPU switch of the engine per game, in turns (`process::engine_trial`), to compare games.
+    pub engine_test: bool,
+    /// The switch this game runs with, picked at launch. Never saved.
+    #[serde(skip)]
+    pub engine_trial_env: Option<&'static str>,
     pub gpu_crash_diagnostics: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
@@ -204,6 +209,8 @@ impl Default for LaunchOptions {
             more_translators: false,
             fast_engine: false,
             autolab: false,
+            engine_test: false,
+            engine_trial_env: None,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,

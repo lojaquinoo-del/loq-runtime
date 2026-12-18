@@ -380,3 +380,10 @@ e o perfil volta as árvores ao padrão.
 Partida 02:18 (2.18.1): Series X marcado desde a 2.18.0 mas nunca aplicado; a 2.18.1 escondeu as opções do Laboratório só por estar
 marcado, e o jogo rodou nativo, 125%, texturas completas, árvores completas e turbo (piscadas, 6,0 GB fora da cidade, 10,5 FPS).
 Agora o Laboratório só esconde as opções quando o perfil está de fato aplicado.
+
+### 2.19.0: Teste do motor (FPS)
+Correção: LARP_STAGED_MEMO, LARP_TRANSIENT_TABLE_CACHE, LARP_ENTRY_BUSY_DIRECT e LARP_HEAP_PASS_DEFER_WAIT usam opt_flag, que é
+ligado quando a variável falta. Já rodam. Os de processador desligados por padrão e fora da chave dos shaders: LARP_TEXTURE_AT_CACHE,
+VODKA_SCOPED_BARRIERS, LARP_STRIPED_SWEEP, LARP_UPLOAD_TAILS. (LARP_OBJECT_DIRECT ficou de fora: usa memória da placa.)
+O Teste do motor liga um por partida, em turnos, com uma base sem nenhum; o turno fica em engine-trial.txt e o relatório leva
+engine_trial=<nome>. Base de comparação: 02:18 da 2.18.1 não serve (ajustes pesados e turbo).

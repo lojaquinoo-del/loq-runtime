@@ -444,6 +444,15 @@ function trialsTable(): string {
   return `<table class="profile-table lab"><thead><tr>${[l('Automatic test', 'Teste automático'), l('Without', 'FPS sem'), l('With', 'FPS com'), l('Difference', 'Diferença'), l('Video memory', 'Memória de vídeo'), l('Result', 'Resultado')].map(text => `<th scope="col">${esc(text)}</th>`).join('')}</tr></thead><tbody>${session.trials.map(trialRow).join('')}</tbody></table>`
 }
 
+const ENGINE_TRIALS: Record<string, [string, string]> = {
+  base: ['Engine test: baseline', 'Teste do motor: base'],
+  texture_cache: ['Engine test: texture lookups', 'Teste do motor: busca de texturas'],
+  scoped_barriers: ['Engine test: scoped barriers', 'Teste do motor: barreiras'],
+  striped_sweep: ['Engine test: split cleanup', 'Teste do motor: limpeza dividida'],
+  upload_tails: ['Engine test: upload space', 'Teste do motor: espaço de envio'],
+}
+const trialOf = (s: Session) => s.settings.find(entry => entry.startsWith('engine_trial='))?.slice(13)
+
 function labCard(): string {
   const auto = state.config.launch.autolab
   const on = state.config.launch.textureTidying
@@ -464,7 +473,7 @@ function labCard(): string {
   const treed = (s: Session) => Object.entries(FULL_TREES).every(([key, value]) => s.settings.includes(`${key}=${value}`))
   const sharpened = (s: Session) => s.settings.includes('upscaler_mode=' + SHARP)
   const rows = past.slice(0, 6).map(s => `<tr><th scope="row">${esc(new Date(s.ended * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}<small>${
-    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${s.settings.includes('autolab=on') ? esc(l(' · Automatic test', ' · Teste automático')) : ''}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${s.settings.includes('fast_engine=on') ? esc(l(' · Turbo engine', ' · Motor turbo')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
+    esc(tidied(s) ? l('Tidying on', 'Arrumação ligada') : l('Tidying paused', 'Arrumação pausada'))}${s.settings.includes('autolab=on') ? esc(l(' · Automatic test', ' · Teste automático')) : ''}${sharpened(s) ? esc(l(' · Sharper picture', ' · Imagem nítida')) : ''}${s.settings.includes('texture_detail=' + FINER) ? esc(l(' · Better textures', ' · Texturas melhores')) : ''}${s.settings.includes('more_translators=on') ? esc(l(' · More cores', ' · Mais núcleos')) : ''}${s.settings.includes('fast_engine=on') ? esc(l(' · Turbo engine', ' · Motor turbo')) : ''}${treed(s) ? esc(l(' · Full trees', ' · Árvores completas')) : ''}${trialOf(s) && ENGINE_TRIALS[trialOf(s)!] ? esc(' · ' + l(...ENGINE_TRIALS[trialOf(s)!])) : ''}${s.settings.some(entry => /^frame_generation=\dx$/.test(entry)) ? esc(l(' · Frame generation', ' · Geração de quadros')) : ''} · ${num(Math.round((s.playSeconds || s.seconds) / 60))} min</small></th>
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
     ${sharingRow()}
@@ -482,6 +491,10 @@ function labCard(): string {
     <p class="profile-note">${esc(l('Works with or without More FPS: DLSS Balanced, objects at 70%, people and cars at 50%. Textures, trees and light are not touched. The picture gets softer and the streets emptier. It aims at 30 FPS but does not promise it. Press again to go back. Takes effect the next time you play.',
       'Funciona junto com o Mais FPS ou sozinha: DLSS em Equilibrado, objetos em 70%, pessoas e carros em 50%. Não mexe em texturas, árvores e luz. A imagem fica mais suave e as ruas mais vazias. Busca os 30 FPS, mas não garante. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${goal ? ' primary' : ''}" id="loq-goal" data-loq="goal" aria-pressed="${goal}">${esc(goal ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}
+    <div class="pilot-row"><div><b>${esc(l('Engine test (FPS)', 'Teste do motor (FPS)'))}</b>
+    <p class="profile-note">${esc(l('For more FPS without touching the picture. Each game turns on one engine setting that is off by default, in turns: none (the baseline), texture lookups, scoped barriers, split cleanup and upload space. Play 5 games of about 10 minutes on the same route, then compare them in the table below. Only with this app’s engine.',
+      'Para buscar FPS sem mexer na imagem. Cada partida liga um ajuste do motor que vem desligado, em turnos: nenhum (a base), busca de texturas, barreiras, limpeza dividida e espaço de envio. Jogue 5 partidas de uns 10 minutos no mesmo trajeto e compare na tabela abaixo. Só com o motor deste aplicativo.'))}</p></div>
+    <button type="button" class="btn sm${state.config.launch.engineTest ? ' primary' : ''}" id="loq-engine" data-loq="engine" aria-pressed="${state.config.launch.engineTest}">${esc(state.config.launch.engineTest ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
     <div class="pilot-row${sharing || offerFaster ? '' : ' lab-first'}"><div><b>${esc(l('Automatic test', 'Teste automático'))}</b>
     <p class="profile-note">${esc(l('Play one game of about 20 minutes. Every 30 seconds the engine switches one option by itself and compares the FPS: more cores, far shadows, full trees and frame generation. The picture and the FPS will change during the game. Saved settings do not change, and the autopilot waits. It turns itself off after the game.',
       'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
@@ -649,6 +662,12 @@ export const dashboardPage: Page = {
     }
     el('loq-lab')!.onclick = event => {
       const action = (event.target as Element).closest<HTMLElement>('[data-loq]')?.dataset.loq
+      if (action === 'engine') {
+        state.config.launch.engineTest = !state.config.launch.engineTest
+        void saveConfig().catch(() => undefined) // saveConfig reports the error.
+        draw('loq-lab', labCard())
+        el('loq-engine')?.focus()
+      }
       if (action === 'auto') {
         state.config.launch.autolab = !state.config.launch.autolab
         void saveConfig().catch(() => undefined) // saveConfig reports the error.

@@ -194,6 +194,14 @@ pub(super) fn build(
     if !paths.larp_exe.file_name().is_some_and(|name| name.eq_ignore_ascii_case(super::runner::FAST_ENGINE)) {
         child.env("LARP_NVIDIA_MATERIAL_FLICKER", "1");
     }
+    for (_, name) in super::runner::ENGINE_TRIALS {
+        if let Some(name) = name {
+            child.env_remove(name);
+        }
+    }
+    if let Some(name) = config.launch.engine_trial_env {
+        child.env(name, "1");
+    }
     // Our engine picks 32 MB blocks by itself on cards under 7 GB. The official one has to be told.
     if kind == Kind::Play
         && paths.larp_exe.file_name().is_some_and(|name| name.eq_ignore_ascii_case(super::runner::FAST_ENGINE))
