@@ -364,3 +364,7 @@ Partida de 21:05 (2.16.0): perfil Cidade (DLSS Desempenho, objetos 80%, texturas
 Partida 23:11 (motor próprio, Series S): mediana 19,0, p10 16,1, 74 travadas > 100 ms em 16 min, 5,1 GB, nível 3.
 Partida 23:29 (turbo, Series X, nativo, resolução "padrão"): o título abriu em 3840x2160. 9.424 MB (AliasPool 1.816, Texturas 1.769,
 FrameGen 414), nível 4, mediana 2,9 FPS. Agora a resolução "padrão" vira 1920x1080 em placas abaixo de 7 GB.
+
+### 2.18.0: perfil Series X, o foco do jogador
+"Series X" = Bonito (DLSS Qualidade, objetos 100%, texturas 1 nível abaixo, pessoas e carros 65%, 4x) no Series X em Full HD, motor
+próprio. "Fotos" também passa ao Series X. "Arrumar para mim" aplica o Series X. Ainda sem partida medida no Series X com esses ajustes.

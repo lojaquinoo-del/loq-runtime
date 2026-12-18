@@ -5,7 +5,7 @@ type Value = string | number | boolean | null
 export interface Edit { launch: Partial<Pick<LaunchOptions, LaunchKey>>; settings: Values }
 export interface Change { key: string; kind: 'launch' | 'setting'; from: Value; to: Value }
 
-export type Level = 'balanced' | 'lightest' | 'smooth' | 'city' | 'beauty' | 'photo'
+export type Level = 'balanced' | 'lightest' | 'smooth' | 'city' | 'beauty' | 'photo' | 'seriesx'
 export type Tier = 'low' | 'mid'
 
 // VODKA marks these as untested. Values come from a configuration published by
@@ -129,7 +129,7 @@ export function tierFor(hw: Hardware | undefined): Tier | null {
 }
 
 export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null {
-  const level = wanted === 'photo' ? 'beauty' : wanted
+  const level = wanted === 'photo' || wanted === 'seriesx' ? 'beauty' : wanted
   const tier = tierFor(hw)
   if (!tier) return null
   const settings: Values = { ...LOQ_PROFILE.settings }
@@ -156,6 +156,8 @@ export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null
   if (wanted === 'photo') Object.assign(settings, PHOTO)
   return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
     ...(level === 'beauty' ? beautyLaunch(hw!) : {}),
+    // The player's focus: the Series X picture, in Full HD (its own size is 3840x2160).
+    ...(wanted === 'seriesx' || wanted === 'photo' ? { console: 'series-x' } : {}),
     // 1000 MB in Better picture: 5.5 GB in use of 5.15 in the city.
     streamBudget: tier === 'mid' ? null : level === 'city' || level === 'beauty' ? CITY_STREAM : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
 }

@@ -218,7 +218,7 @@ function profileCard(): string {
   const option = (id: Level, label: string) =>
     `<button type="button" class="seg-btn" role="radio" id="level-${id}" data-loq-level="${id}" aria-checked="${storedLevel() === id}">${esc(label)}</button>`
   const levels = `<div class="segmented profile-levels" role="radiogroup" aria-label="${esc(l('Profile level', 'Nível do perfil'))}">
-    ${option('beauty', l('Better picture', 'Bonito'))}${option('photo', l('Photo', 'Fotos'))}${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('city', l('City', 'Cidade'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
+    ${option('seriesx', 'Series X')}${option('beauty', l('Better picture', 'Bonito'))}${option('photo', l('Photo', 'Fotos'))}${option('balanced', l('Light', 'Leve'))}${option('lightest', l('Lightest', 'Mais leve'))}${option('city', l('City', 'Cidade'))}${option('smooth', l('Smooth', 'Fluido'))}</div>`
   const about = storedLevel() === 'balanced'
     ? l('Start here. Full HD output, 30 FPS limit and less load on the card and the CPU.',
       'Comece por este. Imagem em Full HD, limite de 30 FPS e menos carga na placa e no processador.')
@@ -228,9 +228,12 @@ function profileCard(): string {
     : storedLevel() === 'beauty'
     ? l('Recommended for this card. Full HD with DLSS in Quality, objects detailed to the full distance, finer textures, 65% of the people and cars and 4 frames shown for each one drawn, for smooth movement. It uses this app’s engine, with the fix for blinking textures.',
       'O recomendado para esta placa. Full HD com DLSS em Qualidade, objetos detalhados na distância completa, texturas mais finas, 65% das pessoas e dos carros e 4 quadros na tela para cada um desenhado, para o movimento ficar liso. Usa o motor deste aplicativo, com a correção das piscadas.')
+    : storedLevel() === 'seriesx'
+    ? l('The Series X picture, the main mode. Full HD with DLSS in Quality, objects to the full distance, finer textures, 65% of the people and cars and 4 frames shown for each one drawn. It uses this app’s engine. Series X carries more detail than Series S, so it gives fewer FPS and fills more memory: send the report after playing.',
+      'A imagem do Series X, o modo principal. Full HD com DLSS em Qualidade, objetos na distância completa, texturas mais finas, 65% das pessoas e dos carros e 4 quadros na tela para cada um desenhado. Usa o motor deste aplicativo. O Series X carrega mais detalhe que o Series S, então dá menos FPS e enche mais a memória: mande o relatório depois de jogar.')
     : storedLevel() === 'photo'
-    ? l('The best picture, for photos and slow walks: no enlarging, full textures, objects past the normal distance and full streets. On a 6 GB card it stayed at 8 to 14 FPS, filled the memory and heated the laptop.',
-      'A melhor imagem, para tirar fotos e passear: sem ampliar, texturas completas, objetos além da distância normal e ruas cheias. Em placa de 6 GB ficou entre 8 e 14 FPS, encheu a memória e esquentou o notebook.')
+    ? l('The best picture, for photos and slow walks: no enlarging, full textures, objects past the normal distance and full streets, on Series X in Full HD. On a 6 GB card it stayed at 8 to 14 FPS, filled the memory and heated the laptop.',
+      'A melhor imagem, para tirar fotos e passear: sem ampliar, texturas completas, objetos além da distância normal e ruas cheias, no Series X em Full HD. Em placa de 6 GB ficou entre 8 e 14 FPS, encheu a memória e esquentou o notebook.')
     : storedLevel() === 'city'
     ? l('For drops in busy streets. Same picture and textures as Lightest, with fewer people and cars and shorter draw distance to free the CPU. Some of these settings are experimental: go back to Lightest if something looks wrong.',
       'Para quedas nas ruas cheias. Mesma imagem e textura do Mais leve, com menos pessoas e carros e menor distância de visão, para aliviar o processador. Parte destes ajustes é experimental: volte para o Mais leve se algo ficar estranho.')
@@ -292,13 +295,13 @@ export async function applyProfile(ask = true): Promise<void> {
   if (fixGpu && wrongGpu()) return // the setup action already reported why
   setNotice(l('Profile applied.', 'Perfil aplicado.'))
   // Frame generation needs files from NVIDIA or AMD that a new installation lacks.
-  if ((storedLevel() === 'smooth' || storedLevel() === 'beauty' || storedLevel() === 'photo') && state.runtimesChecked) void installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
+  if ((storedLevel() === 'smooth' || storedLevel() === 'beauty' || storedLevel() === 'photo' || storedLevel() === 'seriesx') && state.runtimesChecked) void installRuntimeIds(selectedRuntimes().pending.map(pkg => pkg.id))
   if (state.tab === 'Settings') views.refreshSettingsViewPreservingFocus()
   drawProfile()
 }
 
 onFix(() => {
-  storeLevel('beauty')
+  storeLevel('seriesx')
   void applyProfile(false).then(() => { if (state.tab === 'Dashboard') draw('loq-lab', labCard()) })
 })
 
@@ -390,7 +393,7 @@ function advice(cause: Cause, s: Session): string {
     }
     case 'power': return l(`The card hit its power limit${s.wattsLimit == null ? '' : ` (${num(s.wattsLimit)} W)`} in ${num(s.heldPower ?? 0)}% of the game. The laptop's performance mode usually raises it: Fn + Q on the LOQ, until the light is red, with the charger plugged in.`,
       `A placa bateu no limite de energia${s.wattsLimit == null ? '' : ` (${num(s.wattsLimit)} W)`} em ${num(s.heldPower ?? 0)}% da partida. O modo desempenho do notebook costuma aumentar esse limite: no LOQ, Fn + Q até a luz ficar vermelha, com o carregador na tomada.`)
-    case 'heavy': return l('This game ran with the heaviest choices: full-size drawing or objects past 100%. They fill the memory and heat the card. Apply the Better picture profile on the Dashboard.', 'Esta partida rodou com os ajustes mais pesados: imagem no tamanho total ou objetos acima de 100%. Eles enchem a memória e esquentam a placa. No Painel, aplique o perfil Bonito.')
+    case 'heavy': return l('This game ran with the heaviest choices: full-size drawing or objects past 100%. They fill the memory and heat the card. Apply the Series X profile on the Dashboard.', 'Esta partida rodou com os ajustes mais pesados: imagem no tamanho total ou objetos acima de 100%. Eles enchem a memória e esquentam a placa. No Painel, aplique o perfil Series X.')
     case 'file': return l(`The game file ${s.damagedFile} has a damaged part. The game can close when it reaches it. Copy this file again from your original.`, `O arquivo do jogo ${s.damagedFile} tem uma parte danificada. O jogo pode fechar ao chegar nela. Copie esse arquivo de novo a partir do seu original.`)
     case 'commit': return l('Windows almost ran out of total memory (RAM plus pagefile), which can close the game. Close other programs before playing.', 'O Windows quase ficou sem memória total (RAM e arquivo de paginação), o que pode fechar o jogo. Feche outros programas antes de jogar.')
     case 'vram': return l('Video memory filled up. Use Lightest or City, and close programs that use the card.', 'A memória de vídeo encheu. Use o Mais leve ou o Cidade e feche programas que usam a placa.')
@@ -716,7 +719,7 @@ export const dashboardPage: Page = {
         el('loq-pilot')?.focus()
       }
       const picked = (event.target as Element).closest<HTMLElement>('[data-loq-level]')?.dataset.loqLevel
-      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city' || picked === 'beauty' || picked === 'photo') {
+      if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city' || picked === 'beauty' || picked === 'photo' || picked === 'seriesx') {
         storeLevel(picked)
         drawProfile()
         el('level-' + picked)?.focus()
