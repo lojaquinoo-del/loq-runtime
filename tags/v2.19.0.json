@@ -1,0 +1,20 @@
+{
+  "tag_name": "v2.19.0",
+  "draft": false,
+  "prerelease": false,
+  "name": "LOQ Runtime 2.19.0",
+  "body": "Novo no Laboratório: \"Teste do motor (FPS)\". Para buscar FPS sem mexer na imagem: cada partida liga sozinha um ajuste do motor que vem desligado, em turnos. São 5 partidas: a base, sem nenhum, e mais quatro ajustes do processador. Jogue uns 10 minutos em cada uma, no mesmo trajeto, e a tabela do Laboratório mostra o FPS de cada uma lado a lado.\n\nCorreção: na 2.18.2, o Laboratório podia dar erro em placas sem perfil automático.\n\nO motor e os shaders são os mesmos da 2.16.0. Esses ajustes não refazem o preparo dos shaders.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.19.0",
+  "assets": [
+    {
+      "name": "LOQ-Runtime-win64.zip",
+      "size": 37579039,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.19.0/LOQ-Runtime-win64.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 88,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.19.0/SHA256SUMS.txt"
+    }
+  ]
+}
