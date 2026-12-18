@@ -455,7 +455,7 @@ function labCard(): string {
   // hidden, so a game cannot run half one, half the other. Light, Lightest, City and Smooth keep them.
   // Only once the profile is in force: picked and not applied, the old settings still ran, with their switches hidden.
   const owned = ['seriesx', 'beauty', 'photo'].includes(storedLevel()) &&
-    !profileChanges(state.config, settingValue, profileFor(state.hardware, storedLevel())).length
+    !profileChanges(state.config, settingValue, profileFor(state.hardware, storedLevel()) ?? undefined).length
   const offerFaster = state.hardware?.vendorId === 0x10de && !owned
   const finer = settingValue('texture_detail') === FINER
   const spread = state.config.launch.moreTranslators
