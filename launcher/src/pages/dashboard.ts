@@ -451,7 +451,10 @@ function labCard(): string {
   const value = (n: number | null, unit = '', digits = 0) => n == null ? '—' : num(n, digits) + unit
   const limit = (s: Session) => ({ cap: l('FPS limit', 'Limite de FPS'), gpu: l('Card', 'Placa'), cpu: l('CPU', 'Processador') })[limitedBy(s)!] ?? '—'
   const { faster, goal, seriesX, sharp } = switches()
-  const offerFaster = state.hardware?.vendorId === 0x10de
+  // These profiles set the console, the picture and the engine together. The switches that fight them stay
+  // hidden, so a game cannot run half one, half the other. Light, Lightest, City and Smooth keep them.
+  const owned = ['seriesx', 'beauty', 'photo'].includes(storedLevel())
+  const offerFaster = state.hardware?.vendorId === 0x10de && !owned
   const finer = settingValue('texture_detail') === FINER
   const spread = state.config.launch.moreTranslators
   const turbo = state.config.launch.officialEngine && !state.config.launch.autopilot && !auto
@@ -463,11 +466,13 @@ function labCard(): string {
     <td>${value(s.fps, '', 1)}</td><td>${value(s.worstFps, '', 1)}</td><td>${value(perMinute(s.longHitches, s), '', 1)}</td><td>${value(s.vramPeakMb == null ? null : s.vramPeakMb / 1024, ' GB', 1)}</td><td>${esc(limit(s))}</td></tr>`).join('')
   return `<div class="profile-head"><h2 id="lab-title">${esc(l('Lab', 'Laboratório'))}</h2></div>
     ${sharingRow()}
+    ${owned ? `<p class="profile-note">${esc(l('The profile above already sets the console, the picture and the engine. More FPS, the 30 FPS goal, the turbo engine, full trees and the sharper picture come back when you pick Light, Lightest, City or Smooth.',
+      'O perfil acima já cuida do console, da imagem e do motor. Mais FPS, Meta 30 FPS, motor turbo, árvores completas e imagem mais nítida voltam quando você escolhe Leve, Mais leve, Cidade ou Fluido.'))}</p>` : ''}
     ${offerFaster ? `<div class="pilot-row${sharing ? '' : ' lab-first'}"><div><b>${esc(l('More FPS', 'Mais FPS'))}</b>
     <p class="profile-note">${esc(l('Lowers only the heaviest choices: Series S instead of Series X, objects at 100% instead of 125%, DLSS Quality and frame generation at 2x. Textures, trees, light and people are not touched. The picture changes a little. Press again to go back. Takes effect the next time you play.',
       'Baixa só o que mais pesa: Series S em vez de Series X, objetos em 100% em vez de 125%, DLSS em Qualidade e geração de quadros em 2x. Não mexe nos ajustes de texturas, árvores, luz e pessoas. A imagem muda um pouco. Clique de novo para voltar. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${faster ? ' primary' : ''}" id="loq-faster" data-loq="faster" aria-pressed="${faster}">${esc(faster ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>${faster ? `
-    <div class="pilot-row"><div><b>${esc(l('More FPS on Series X', 'Mais FPS no Series X'))}</b>
+    <div class="pilot-row"${offerFaster ? '' : ' hidden'}><div><b>${esc(l('More FPS on Series X', 'Mais FPS no Series X'))}</b>
     <p class="profile-note">${esc(l('Keeps the light choices above and plays as Series X, which asks for more video memory and can lower the FPS. Off, it plays as Series S.',
       'Mantém as escolhas leves do Mais FPS e joga como Series X, que pede mais memória de vídeo e pode baixar o FPS. Desligado, joga como Series S.'))}</p></div>
     <button type="button" class="btn sm${seriesX ? ' primary' : ''}" id="loq-faster-x" data-loq="faster-x" aria-pressed="${seriesX}">${esc(seriesX ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>` : ''}` : ''}
@@ -480,7 +485,7 @@ function labCard(): string {
       'Jogue uma partida só, de uns 20 minutos. A cada 30 segundos o motor troca uma opção sozinho e compara o FPS: mais núcleos, sombras distantes, árvores completas e geração de quadros. A imagem e o FPS vão mudar durante o jogo. Seus ajustes salvos não mudam, e o piloto automático espera. Ele se desliga sozinho depois da partida.'))}</p></div>
     <button type="button" class="btn sm${auto ? ' primary' : ''}" id="loq-auto" data-loq="auto" aria-pressed="${auto}">${esc(auto ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
     ${trialsTable()}
-    <div class="pilot-row"><div><b>${esc(l('Official engine (turbo)', 'Motor oficial (turbo)'))}</b>
+    <div class="pilot-row"${owned ? ' hidden' : ''}><div><b>${esc(l('Official engine (turbo)', 'Motor oficial (turbo)'))}</b>
     <p class="profile-note">${esc(l('The official VODKA build, compiled in a way that should ask less of the CPU. It does not have this app’s fix for blinking cars, clothes and people, nor the one that saves video memory. It works without the autopilot and the automatic test, so turning it on turns those off. Takes effect the next time you play.',
       'O motor oficial do VODKA, compilado de um jeito que deve exigir menos do processador. Não tem a correção deste aplicativo para carros, roupas e pessoas piscando, nem a que economiza memória de vídeo. Funciona sem o piloto automático e sem o teste automático: ao ligar, os dois são desligados. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${turbo ? ' primary' : ''}" id="loq-turbo" data-loq="turbo" aria-pressed="${turbo}">${esc(turbo ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
@@ -488,7 +493,7 @@ function labCard(): string {
     <p class="profile-note">${esc(l('Uses 10 threads instead of 6 to translate the game for the card, so the efficiency cores help too. May raise the FPS in busy streets, or cause drops if the CPU is already full. Takes effect the next time you play.',
       'Usa 10 threads em vez de 6 para traduzir o jogo para a placa, e assim os núcleos econômicos também ajudam. Pode subir o FPS nas ruas cheias, ou causar quedas se o processador já estiver lotado. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${spread ? ' primary' : ''}" id="loq-spread" data-loq="spread" aria-pressed="${spread}">${esc(spread ? l('On', 'Ligado') : l('Off', 'Desligado'))}</button></div>
-    <div class="pilot-row"><div><b>${esc(l('Full trees', 'Árvores completas'))}</b>
+    <div class="pilot-row"${owned ? ' hidden' : ''}><div><b>${esc(l('Full trees', 'Árvores completas'))}</b>
     <p class="profile-note">${esc(l('Keeps the leaves and the detail of objects further away. Should clean the dotted trees. It gives the CPU and the card more to draw, so the FPS may drop. Takes effect the next time you play.',
       'Mantém as folhas e o detalhe dos objetos até mais longe. Deve limpar as árvores com pontinhos. Dá mais trabalho ao processador e à placa, então o FPS pode cair. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${trees ? ' primary' : ''}" id="loq-trees" data-loq="trees" aria-pressed="${trees}">${esc(trees ? l('On', 'Ligadas') : l('Off', 'Desligadas'))}</button></div>
@@ -496,7 +501,7 @@ function labCard(): string {
     <p class="profile-note">${esc(l('Streamed textures one level finer. It costs video memory, not much CPU. If the memory fills, the engine lowers distant textures by itself. Takes effect the next time you play.',
       'Texturas do cenário um nível acima. Custa memória de vídeo, e pouco do processador. Se a memória encher, o motor baixa sozinho as texturas distantes. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${finer ? ' primary' : ''}" id="loq-finer" data-loq="finer" aria-pressed="${finer}">${esc(finer ? l('On', 'Ligadas') : l('Off', 'Desligadas'))}</button></div>
-    <div class="pilot-row"><div><b>${esc(l('Sharper picture', 'Imagem mais nítida'))}</b>
+    <div class="pilot-row"${owned ? ' hidden' : ''}><div><b>${esc(l('Sharper picture', 'Imagem mais nítida'))}</b>
     <p class="profile-note">${esc(l('Renders every pixel of the output instead of enlarging a smaller picture. Trees, wires and edges should look cleaner. It needs more of the card and of its memory, so try it outside the city first. It can stay on with More FPS and the 30 FPS goal, but it takes back much of what they gain. Takes effect the next time you play.',
       'Desenha todos os pontos da imagem em vez de ampliar uma imagem menor. Árvores, fios e bordas devem ficar mais limpos. Exige mais da placa e da memória dela, então teste primeiro fora da cidade. Pode ficar junto com o Mais FPS e a Meta 30 FPS, mas tira boa parte do ganho deles. Vale a partir da próxima partida.'))}</p></div>
     <button type="button" class="btn sm${sharp ? ' primary' : ''}" id="loq-sharp" data-loq="sharp" aria-pressed="${sharp}">${esc(sharp ? l('On', 'Ligada') : l('Off', 'Desligada'))}</button></div>
@@ -722,7 +727,11 @@ export const dashboardPage: Page = {
       if (picked === 'balanced' || picked === 'lightest' || picked === 'smooth' || picked === 'city' || picked === 'beauty' || picked === 'photo' || picked === 'seriesx') {
         storeLevel(picked)
         drawProfile()
-        el('level-' + picked)?.focus()
+        // A level shown and not applied looked applied: one game ran Photo's settings under Series X.
+        void applyProfile(false).then(() => {
+          draw('loq-lab', labCard())
+          el('level-' + picked)?.focus()
+        })
       }
     }
     void poll()

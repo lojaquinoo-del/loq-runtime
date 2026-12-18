@@ -154,6 +154,8 @@ export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null
   // 4x is the most the game offers. It costs no real FPS and about 60 MB, and adds some input delay.
   if (level === 'beauty' && newRtx(hw!)) settings.frame_generation = '4x'
   if (wanted === 'photo') Object.assign(settings, PHOTO)
+  // Full trees from the Lab drew 8,600 objects a frame on Series X. These profiles set the distance themselves.
+  if (level === 'beauty') Object.assign(settings, { lod_scale: 'default', small_cull_threshold: 'default' })
   return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
     ...(level === 'beauty' ? beautyLaunch(hw!) : {}),
     // The player's focus: the Series X picture, in Full HD (its own size is 3840x2160).
@@ -184,7 +186,7 @@ export function withPicture(profile: Edit | null, value: (key: string) => string
 }
 
 // Every key that a profile may have replaced, in any level or tier.
-const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default', officialEngine: false }, settings: { ...LOQ_PROFILE.settings, ...BEAUTY, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss' } }
+const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default', officialEngine: false }, settings: { ...LOQ_PROFILE.settings, ...BEAUTY, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss', lod_scale: 'default', small_cull_threshold: 'default' } }
 
 /**
  * VODKA's estimate starts at 5.4 GB for Series S and ignores texture detail, so

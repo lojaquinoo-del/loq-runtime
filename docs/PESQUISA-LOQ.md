@@ -368,3 +368,10 @@ FrameGen 414), nível 4, mediana 2,9 FPS. Agora a resolução "padrão" vira 192
 ### 2.18.0: perfil Series X, o foco do jogador
 "Series X" = Bonito (DLSS Qualidade, objetos 100%, texturas 1 nível abaixo, pessoas e carros 65%, 4x) no Series X em Full HD, motor
 próprio. "Fotos" também passa ao Series X. "Arrumar para mim" aplica o Series X. Ainda sem partida medida no Series X com esses ajustes.
+
+### Partidas 2.18.0 de 00:11 e 01:44, e 2.18.1
+00:11: Fotos no Series X (nativo, 125%, full), mediana 10,3, 6,07 GB, placa no limite de potência (45 W, 2.480 MHz), 81 °C sem calor.
+01:44: perfil Series X aplicado, mas o Laboratório pôs por cima imagem nítida (nativo), árvores completas (lod 0,75), turbo e 2x.
+Fora da cidade liso; na cidade 8 a 10 FPS, 6,5 a 6,9 GB, nível 4, cópias 742 MB (turbo), ~8.500 objetos por quadro.
+2.18.1: clicar no perfil já aplica; com Series X, Bonito ou Fotos, o Laboratório esconde Mais FPS, Meta 30, turbo, árvores e nítida,
+e o perfil volta as árvores ao padrão.
