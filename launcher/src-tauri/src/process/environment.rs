@@ -375,9 +375,13 @@ pub(super) fn build(
             _ => {}
         }
     }
-    if launch.resolution != DEFAULT {
-        let resolution = SETTINGS.iter().find(|def| def.key == "resolution").unwrap();
-        child.env(resolution.env.unwrap(), &launch.resolution);
+    // The title's own output on Series X is 3840x2160. On a card under 7 GB that took 9.4 GB
+    // and 3 FPS. Full HD is what these laptops' screens show, so it is the floor there.
+    let small_card = crate::hardware::detect().vram_bytes.is_some_and(|bytes| (1..7 << 30).contains(&bytes));
+    let resolution = if launch.resolution == DEFAULT && small_card { "1920x1080" } else { launch.resolution.as_str() };
+    if resolution != DEFAULT {
+        let def = SETTINGS.iter().find(|def| def.key == "resolution").unwrap();
+        child.env(def.env.unwrap(), resolution);
     }
     if launch.dlss_int8 != "off" {
         let dir = resolve_runtime_dir(root, &paths.game_dir, "dlss-int8", "dlssg_sm86.dll")

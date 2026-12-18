@@ -46,7 +46,9 @@ function outputCost(output: string): number {
 function measure(hw: Hardware | undefined, launch: LaunchOptions, values: Values, linux: boolean): ConfigFit {
   const arch = hw?.arch ?? 'unknown'
   const x = launch.console === 'series-x'
-  const output = outputSize(launch.console, launch.resolution)
+  // The launcher sends Full HD on cards under 7 GB when no size is set (process/environment.rs).
+  const small = (hw?.vramBytes ?? 0) > 0 && (hw?.vramBytes ?? 0) < 7 * 2 ** 30
+  const output = outputSize(launch.console, small && launch.resolution === 'default' ? '1920x1080' : launch.resolution)
   const nvidia = hw?.vendorId === 0x10de || ['turing', 'ampere', 'ada', 'blackwell'].includes(arch)
   const up = values.upscaler ?? 'default'
   const dlss = nvidia && (up === 'dlss' || up === 'default')

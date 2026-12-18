@@ -359,3 +359,8 @@ dos tradutores (8400ef1), sem o de memória para placas de 12 GB. Nenhum dos doi
 ### 2.17.0: geração de quadros 4x no Bonito e no Fotos
 A imagem aprovada às 06:36 tinha 6 quadros na tela para cada quadro real (MFG-Unlocker), 9,5 FPS reais. O jogo oferece até 4x.
 Partida de 21:05 (2.16.0): perfil Cidade (DLSS Desempenho, objetos 80%, texturas 2 níveis abaixo), 91 °C, calor em 90%, RAM livre 522 MB.
+
+### 2.17.1: saída em Full HD em placas abaixo de 7 GB
+Partida 23:11 (motor próprio, Series S): mediana 19,0, p10 16,1, 74 travadas > 100 ms em 16 min, 5,1 GB, nível 3.
+Partida 23:29 (turbo, Series X, nativo, resolução "padrão"): o título abriu em 3840x2160. 9.424 MB (AliasPool 1.816, Texturas 1.769,
+FrameGen 414), nível 4, mediana 2,9 FPS. Agora a resolução "padrão" vira 1920x1080 em placas abaixo de 7 GB.
