@@ -387,3 +387,8 @@ ligado quando a variável falta. Já rodam. Os de processador desligados por pad
 VODKA_SCOPED_BARRIERS, LARP_STRIPED_SWEEP, LARP_UPLOAD_TAILS. (LARP_OBJECT_DIRECT ficou de fora: usa memória da placa.)
 O Teste do motor liga um por partida, em turnos, com uma base sem nenhum; o turno fica em engine-trial.txt e o relatório leva
 engine_trial=<nome>. Base de comparação: 02:18 da 2.18.1 não serve (ajustes pesados e turbo).
+
+### Partida 15:47 (2.19.0, perfil Series X puro, teste base) e 2.20.0
+Series X, DLSS Qualidade, texturas 1 abaixo, 65%, 4x: média 18,6 FPS (antes 10,3 no Fotos/X), pico 5.414 MB, cheia 16%, nível 2 a 3,
+sem calor (82 °C), potência no limite 97%, 249 travadas > 100 ms em 38 min, 3.090 objetos por quadro. O jogador achou a imagem pior e
+viu objetos carregando tarde. 2.20.0: o Laboratório mostra todas as opções de novo; o perfil Series X liga as árvores completas.

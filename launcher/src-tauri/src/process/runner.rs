@@ -53,9 +53,9 @@ pub(crate) const ENGINE_TRIALS: [(&str, Option<&str>); 5] = [
     ("upload_tails", Some("LARP_UPLOAD_TAILS")),
 ];
 
-/// The next trial, kept in its own file so the window's copy of the settings never resets it.
+/// The next trial (restarted at the baseline in 2.20, whose Series X draws more objects), kept in its own file so the window's copy of the settings never resets it.
 fn engine_trial(base: &Path) -> usize {
-    let file = base.join("engine-trial.txt");
+    let file = base.join("engine-trial-2.20.txt");
     let now = fs::read_to_string(&file).ok().and_then(|text| text.trim().parse::<usize>().ok()).unwrap_or(0) % ENGINE_TRIALS.len();
     let _ = fs::write(&file, ((now + 1) % ENGINE_TRIALS.len()).to_string());
     now

@@ -128,6 +128,7 @@ export function tierFor(hw: Hardware | undefined): Tier | null {
   return gb < 7 ? 'low' : 'mid'
 }
 
+export const FULL_TREES: Values = { lod_scale: '0.75', small_cull_threshold: '0' }
 export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null {
   const level = wanted === 'photo' || wanted === 'seriesx' ? 'beauty' : wanted
   const tier = tierFor(hw)
@@ -156,6 +157,9 @@ export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null
   if (wanted === 'photo') Object.assign(settings, PHOTO)
   // Full trees from the Lab drew 8,600 objects a frame on Series X. These profiles set the distance themselves.
   if (level === 'beauty') Object.assign(settings, { lod_scale: 'default', small_cull_threshold: 'default' })
+  // On Series X the player saw objects come in late with the default distance. The game of 15:47 had 3,090
+  // objects a frame and room in memory (5.4 GB), so the far objects come back there.
+  if (wanted === 'seriesx') Object.assign(settings, FULL_TREES)
   return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
     ...(level === 'beauty' ? beautyLaunch(hw!) : {}),
     // The player's focus: the Series X picture, in Full HD (its own size is 3840x2160).
@@ -172,7 +176,6 @@ export const isHeavy = (value: (key: string) => string): boolean =>
 export const FINER = '1 level down'
 const COARSE = '2 levels down'
 /** Objects keep their detail further out and small ones stay. The draw distance then only moves the grass. */
-export const FULL_TREES: Values = { lod_scale: '0.75', small_cull_threshold: '0' }
 export function withPicture(profile: Edit | null, value: (key: string) => string): Edit | null {
   if (!profile) return null
   // The better picture has its own choices. They come in and go out with it.

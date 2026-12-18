@@ -463,8 +463,9 @@ function labCard(): string {
   // These profiles set the console, the picture and the engine together. The switches that fight them stay
   // hidden, so a game cannot run half one, half the other. Light, Lightest, City and Smooth keep them.
   // Only once the profile is in force: picked and not applied, the old settings still ran, with their switches hidden.
-  const owned = ['seriesx', 'beauty', 'photo'].includes(storedLevel()) &&
-    !profileChanges(state.config, settingValue, profileFor(state.hardware, storedLevel()) ?? undefined).length
+  // 2.18.1 to 2.19.0 hid the switches under these profiles. The player wants every option in reach,
+  // so they stay; the warning beside Play says when a mix loses FPS or picture.
+  const owned = false
   const offerFaster = state.hardware?.vendorId === 0x10de && !owned
   const finer = settingValue('texture_detail') === FINER
   const spread = state.config.launch.moreTranslators
