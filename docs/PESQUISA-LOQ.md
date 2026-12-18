@@ -392,3 +392,8 @@ engine_trial=<nome>. Base de comparação: 02:18 da 2.18.1 não serve (ajustes p
 Series X, DLSS Qualidade, texturas 1 abaixo, 65%, 4x: média 18,6 FPS (antes 10,3 no Fotos/X), pico 5.414 MB, cheia 16%, nível 2 a 3,
 sem calor (82 °C), potência no limite 97%, 249 travadas > 100 ms em 38 min, 3.090 objetos por quadro. O jogador achou a imagem pior e
 viu objetos carregando tarde. 2.20.0: o Laboratório mostra todas as opções de novo; o perfil Series X liga as árvores completas.
+
+### Partida 16:41 (2.20.0) e 2.21.0
+17,5 FPS mediana; 23,5 com menos de 3 mil objetos, 12,9 de 3 a 6 mil, 8,9 acima; pico 6.237 MB, nível 4 o tempo todo, cópias 706 MB.
+O jogador viu ruído nas sombras (DLSS a 1280x720) e quer a imagem de 06:36. 2.21.0: perfil Fotos = imagem aprovada, Series X nativo
+em Full HD, e 6 quadros por quadro real fixados no RTXMFG-Universal.json (`six_frames`), como naquela partida.

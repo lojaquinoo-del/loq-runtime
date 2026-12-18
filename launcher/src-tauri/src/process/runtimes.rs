@@ -116,6 +116,16 @@ pub(super) fn let_mfg_follow_game(root: &Path) {
     }
 }
 
+/// The picture the player approved ran with 6 frames shown per real one (2.9.0, 06:36). The game's own
+/// setting stops at 4x, so the unlocker's saved choice carries it.
+pub(super) fn pin_six_frames(root: &Path) {
+    let path = root.join(MFG_CHOICE);
+    let text = r#"{"followGame":false,"mode":"fixed","multiplier":6,"dynamicTargetFrameRate":0,"version":13}"#;
+    if let Err(error) = fs::write(&path, text) {
+        eprintln!("could not write {}: {error}", path.display());
+    }
+}
+
 pub(super) fn mark_mfg_menu_seen(root: &Path) {
     // VODKA already configures the unlocker: keep its first-launch menu closed.
     let ini = root.join(MFG_UI_INI);

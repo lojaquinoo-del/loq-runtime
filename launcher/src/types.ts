@@ -68,6 +68,7 @@ export interface LaunchOptions {
   officialEngine: boolean
   autolab: boolean
   engineTest: boolean
+  sixFrames: boolean
   gpuCrashDiagnostics: boolean
   dsInput: 'auto' | 'native' | 'sdl'
   dsTriggers: boolean

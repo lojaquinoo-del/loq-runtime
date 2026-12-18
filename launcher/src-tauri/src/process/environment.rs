@@ -375,7 +375,11 @@ pub(super) fn build(
                 child.env("LARP_MFG_UNLOCKER", mfg);
                 if write && kind == Kind::Play {
                     mark_mfg_menu_seen(root);
-                    let_mfg_follow_game(root);
+                    if launch.six_frames {
+                        pin_six_frames(root);
+                    } else {
+                        let_mfg_follow_game(root);
+                    }
                 }
             }
             // A stale optional DLL path must not block offline preparation.

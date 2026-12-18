@@ -182,6 +182,7 @@ function changeLabel({ key }: Change): string {
   if (key === 'console') return t('Console profile')
   if (key === 'dlssInt8') return 'DLSS INT8'
   if (key === 'autopilot') return l('Autopilot', 'Piloto automático')
+  if (key === 'sixFrames') return l('6 frames per frame', '6 quadros por quadro')
   if (key === 'officialEngine') return l('Official engine (turbo)', 'Motor oficial (turbo)')
   if (key === 'dlssPreset') return l('DLSS model', 'Modelo do DLSS')
   if (key === 'streamBudget') return l('Streaming limit', 'Limite de streaming de texturas')
@@ -232,8 +233,8 @@ function profileCard(): string {
     ? l('The Series X picture, the main mode. Full HD with DLSS in Quality, objects to the full distance, finer textures, 65% of the people and cars and 4 frames shown for each one drawn. It uses this app’s engine. Series X carries more detail than Series S, so it gives fewer FPS and fills more memory: send the report after playing.',
       'A imagem do Series X, o modo principal. Full HD com DLSS em Qualidade, objetos na distância completa, texturas mais finas, 65% das pessoas e dos carros e 4 quadros na tela para cada um desenhado. Usa o motor deste aplicativo. O Series X carrega mais detalhe que o Series S, então dá menos FPS e enche mais a memória: mande o relatório depois de jogar.')
     : storedLevel() === 'photo'
-    ? l('The best picture, for photos and slow walks: no enlarging, full textures, objects past the normal distance and full streets, on Series X in Full HD. On a 6 GB card it stayed at 8 to 14 FPS, filled the memory and heated the laptop.',
-      'A melhor imagem, para tirar fotos e passear: sem ampliar, texturas completas, objetos além da distância normal e ruas cheias, no Series X em Full HD. Em placa de 6 GB ficou entre 8 e 14 FPS, encheu a memória e esquentou o notebook.')
+    ? l('The picture you approved on the morning of 17/12, with 6 frames shown for each one drawn, as in that game. The best picture, for photos and slow walks: no enlarging, full textures, objects past the normal distance and full streets, on Series X in Full HD. On a 6 GB card it stayed at 8 to 14 FPS, filled the memory and heated the laptop.',
+      'A imagem que você aprovou na manhã de 17/12, com 6 quadros na tela para cada um desenhado, como naquela partida. A melhor imagem, para tirar fotos e passear: sem ampliar, texturas completas, objetos além da distância normal e ruas cheias, no Series X em Full HD. Em placa de 6 GB ficou entre 8 e 14 FPS, encheu a memória e esquentou o notebook.')
     : storedLevel() === 'city'
     ? l('For drops in busy streets. Same picture and textures as Lightest, with fewer people and cars and shorter draw distance to free the CPU. Some of these settings are experimental: go back to Lightest if something looks wrong.',
       'Para quedas nas ruas cheias. Mesma imagem e textura do Mais leve, com menos pessoas e carros e menor distância de visão, para aliviar o processador. Parte destes ajustes é experimental: volte para o Mais leve se algo ficar estranho.')

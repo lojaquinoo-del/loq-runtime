@@ -1,6 +1,6 @@
 import type { Config, Hardware, LaunchOptions, Values } from '../types'
 
-type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget' | 'autopilot' | 'dlssPreset' | 'officialEngine'
+type LaunchKey = 'console' | 'dlssInt8' | 'resolution' | 'streamBudget' | 'autopilot' | 'dlssPreset' | 'officialEngine' | 'sixFrames'
 type Value = string | number | boolean | null
 export interface Edit { launch: Partial<Pick<LaunchOptions, LaunchKey>>; settings: Values }
 export interface Change { key: string; kind: 'launch' | 'setting'; from: Value; to: Value }
@@ -164,6 +164,8 @@ export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null
     ...(level === 'beauty' ? beautyLaunch(hw!) : {}),
     // The player's focus: the Series X picture, in Full HD (its own size is 3840x2160).
     ...(wanted === 'seriesx' || wanted === 'photo' ? { console: 'series-x' } : {}),
+    // Photo is the approved picture of 06:36, smooth at 9.5 real FPS through 6 frames per real one.
+    ...(level === 'beauty' ? { sixFrames: wanted === 'photo' && newRtx(hw!) } : {}),
     // 1000 MB in Better picture: 5.5 GB in use of 5.15 in the city.
     streamBudget: tier === 'mid' ? null : level === 'city' || level === 'beauty' ? CITY_STREAM : light ? LIGHTEST_STREAM : LOQ_PROFILE.launch.streamBudget }, settings }
 }
@@ -189,7 +191,7 @@ export function withPicture(profile: Edit | null, value: (key: string) => string
 }
 
 // Every key that a profile may have replaced, in any level or tier.
-const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default', officialEngine: false }, settings: { ...LOQ_PROFILE.settings, ...BEAUTY, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss', lod_scale: 'default', small_cull_threshold: 'default' } }
+const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default', officialEngine: false, sixFrames: false }, settings: { ...LOQ_PROFILE.settings, ...BEAUTY, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss', lod_scale: 'default', small_cull_threshold: 'default' } }
 
 /**
  * VODKA's estimate starts at 5.4 GB for Series S and ignores texture detail, so
@@ -229,7 +231,7 @@ export function parseUndo(text: string | null, profile = KNOWN): Edit | null {
   try {
     const edit = JSON.parse(text ?? '') as Edit
     const valid = (part: unknown, allowed: object) => !!part && typeof part === 'object' &&
-      Object.entries(part).every(([key, value]) => Object.hasOwn(allowed, key) && (key === 'autopilot' || key === 'officialEngine' ? typeof value === 'boolean' : key === 'streamBudget' ? value === null || (Number.isInteger(value) && Number(value) > 0) : typeof value === 'string'))
+      Object.entries(part).every(([key, value]) => Object.hasOwn(allowed, key) && (key === 'autopilot' || key === 'officialEngine' || key === 'sixFrames' ? typeof value === 'boolean' : key === 'streamBudget' ? value === null || (Number.isInteger(value) && Number(value) > 0) : typeof value === 'string'))
     if (!valid(edit?.launch, profile.launch) || !valid(edit?.settings, profile.settings)) return null
     return Object.keys(edit.launch).length + Object.keys(edit.settings).length ? edit : null
   } catch {

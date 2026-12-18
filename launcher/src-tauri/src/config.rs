@@ -123,6 +123,8 @@ pub struct LaunchOptions {
     pub fast_engine: bool,
     /// The engine tries a few settings in turns during the game and compares them.
     pub autolab: bool,
+    /// 6 frames shown per real one, through the unlocker, as in the picture the player approved.
+    pub six_frames: bool,
     /// One CPU switch of the engine per game, in turns (`process::engine_trial`), to compare games.
     pub engine_test: bool,
     /// The switch this game runs with, picked at launch. Never saved.
@@ -210,6 +212,7 @@ impl Default for LaunchOptions {
             fast_engine: false,
             autolab: false,
             engine_test: false,
+            six_frames: false,
             engine_trial_env: None,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,
