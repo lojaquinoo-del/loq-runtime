@@ -1,20 +1,20 @@
 {
-  "tag_name": "v2.18.0",
+  "tag_name": "v2.18.1",
   "draft": false,
   "prerelease": false,
-  "name": "LOQ Runtime 2.18.0",
-  "body": "Novo perfil \"Series X\" no Painel, o primeiro da lista: imagem do Series X em Full HD, DLSS em Qualidade, objetos na distância completa, texturas mais finas e 4 quadros na tela para cada um desenhado. Usa o motor deste aplicativo.\n\nO perfil Fotos também passa a ser no Series X, em Full HD.\n\nO botão \"Arrumar para mim\", ao lado do Jogar, agora aplica o perfil Series X.\n\nPara usar: no Painel, escolha Series X e clique em Aplicar perfil.\n\nO motor e os shaders são os mesmos da 2.16.0.",
-  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.18.0",
+  "name": "LOQ Runtime 2.18.1",
+  "body": "Clicar num perfil no Painel agora já aplica ele. Não precisa mais apertar \"Aplicar perfil\" depois.\n\nCom os perfis Series X, Bonito ou Fotos, o Laboratório esconde as opções que brigavam com eles: Mais FPS, Meta 30 FPS, motor turbo, árvores completas e imagem mais nítida. Na última partida, elas tinham trocado o DLSS pela imagem inteira, ligado o turbo e as árvores completas por cima do perfil Series X, e na cidade o FPS caiu para 8 a 10.\n\nEssas opções voltam quando você escolhe Leve, Mais leve, Cidade ou Fluido.\n\nO motor e os shaders são os mesmos da 2.16.0.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.18.1",
   "assets": [
     {
       "name": "LOQ-Runtime-win64.zip",
-      "size": 37579261,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.18.0/LOQ-Runtime-win64.zip"
+      "size": 37579647,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.18.1/LOQ-Runtime-win64.zip"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 88,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.18.0/SHA256SUMS.txt"
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.18.1/SHA256SUMS.txt"
     }
   ]
 }
