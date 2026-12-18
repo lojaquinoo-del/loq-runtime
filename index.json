@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.17.1",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.17.1",
+    "body": "Correção importante: com o Series X e a resolução no padrão, o jogo abria em 4K (3840x2160) e enchia a memória até 9,4 GB, a uns 3 FPS. Agora, em placas com menos de 7 GB, o padrão é Full HD (1920x1080), que é a tela do notebook.\n\nA barra de memória em Configurações também passa a calcular em Full HD.\n\nO motor e os shaders são os mesmos da 2.16.0.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.17.1",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 37579087,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.17.1/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.17.1/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.17.0",
     "draft": false,
     "prerelease": false,

@@ -1,20 +1,20 @@
 {
-  "tag_name": "v2.17.0",
+  "tag_name": "v2.17.1",
   "draft": false,
   "prerelease": false,
-  "name": "LOQ Runtime 2.17.0",
-  "body": "Perfis Bonito e Fotos: geração de quadros em 4x nas placas RTX 40 e 50. São 4 quadros na tela para cada um desenhado, e o movimento fica liso como na imagem que você aprovou. Não tira FPS real e quase não gasta memória. O controle responde um pouco mais devagar.\n\nPara valer, aplique de novo o perfil Bonito no Painel.\n\nO motor e os shaders são os mesmos da 2.16.0.",
-  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.17.0",
+  "name": "LOQ Runtime 2.17.1",
+  "body": "Correção importante: com o Series X e a resolução no padrão, o jogo abria em 4K (3840x2160) e enchia a memória até 9,4 GB, a uns 3 FPS. Agora, em placas com menos de 7 GB, o padrão é Full HD (1920x1080), que é a tela do notebook.\n\nA barra de memória em Configurações também passa a calcular em Full HD.\n\nO motor e os shaders são os mesmos da 2.16.0.",
+  "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.17.1",
   "assets": [
     {
       "name": "LOQ-Runtime-win64.zip",
-      "size": 37580775,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.17.0/LOQ-Runtime-win64.zip"
+      "size": 37579087,
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.17.1/LOQ-Runtime-win64.zip"
     },
     {
       "name": "SHA256SUMS.txt",
       "size": 88,
-      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.17.0/SHA256SUMS.txt"
+      "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.17.1/SHA256SUMS.txt"
     }
   ]
 }
