@@ -355,3 +355,7 @@ Primeira partida no motor próprio (mediana 15,6), segunda no turbo (20,8), pico
 2.16.0, motor próprio: #2749 (obojeoboje), traduções sem promoção para 948 shaders de material em NVIDIA, ligado pelo app
 (`LARP_NVIDIA_MATERIAL_FLICKER=1`, muda a chave: refaz o preparo dos shaders uma vez); #3977 (JD-Espinoza), só o commit de prioridade
 dos tradutores (8400ef1), sem o de memória para placas de 12 GB. Nenhum dos dois foi aceito no VODKA nem medido na 4050.
+
+### 2.17.0: geração de quadros 4x no Bonito e no Fotos
+A imagem aprovada às 06:36 tinha 6 quadros na tela para cada quadro real (MFG-Unlocker), 9,5 FPS reais. O jogo oferece até 4x.
+Partida de 21:05 (2.16.0): perfil Cidade (DLSS Desempenho, objetos 80%, texturas 2 níveis abaixo), 91 °C, calor em 90%, RAM livre 522 MB.

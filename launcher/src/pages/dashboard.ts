@@ -226,8 +226,8 @@ function profileCard(): string {
     ? l('Aims for more FPS on screen. 720p output, up to 40 real FPS and one generated frame between each pair. Controls respond a little later and it uses about 0.45 GB more video memory. Use it only if Lightest already holds 30 FPS.',
       'Busca mais FPS na tela. Imagem em 720p, até 40 FPS reais e um quadro gerado entre cada dois. O controle responde um pouco mais devagar e usa cerca de 0,45 GB a mais de memória de vídeo. Use só se o Mais leve já segurar 30 FPS.')
     : storedLevel() === 'beauty'
-    ? l('Recommended for this card. Full HD with DLSS in Quality, objects detailed to the full distance, finer textures and 65% of the people and cars. It uses this app’s engine, with the fix for blinking textures.',
-      'O recomendado para esta placa. Full HD com DLSS em Qualidade, objetos detalhados na distância completa, texturas mais finas e 65% das pessoas e dos carros. Usa o motor deste aplicativo, com a correção das piscadas.')
+    ? l('Recommended for this card. Full HD with DLSS in Quality, objects detailed to the full distance, finer textures, 65% of the people and cars and 4 frames shown for each one drawn, for smooth movement. It uses this app’s engine, with the fix for blinking textures.',
+      'O recomendado para esta placa. Full HD com DLSS em Qualidade, objetos detalhados na distância completa, texturas mais finas, 65% das pessoas e dos carros e 4 quadros na tela para cada um desenhado, para o movimento ficar liso. Usa o motor deste aplicativo, com a correção das piscadas.')
     : storedLevel() === 'photo'
     ? l('The best picture, for photos and slow walks: no enlarging, full textures, objects past the normal distance and full streets. On a 6 GB card it stayed at 8 to 14 FPS, filled the memory and heated the laptop.',
       'A melhor imagem, para tirar fotos e passear: sem ampliar, texturas completas, objetos além da distância normal e ruas cheias. Em placa de 6 GB ficou entre 8 e 14 FPS, encheu a memória e esquentou o notebook.')

@@ -99,8 +99,8 @@ test('Better picture keeps the full distance on this app engine, and Photo is th
   assert.deepEqual(beauty.launch, { ...city.launch, resolution: '1920x1080', autopilot: false, officialEngine: false, dlssPreset: 'default' })
   assert.deepEqual(photo.launch, beauty.launch)
   const look = level => ['upscaler_mode', 'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density', 'frame_generation', 'motion_blur', 'lighting_quality'].map(key => level.settings[key])
-  assert.deepEqual(look(beauty), ['quality', '1 level down', '100%', '65%', '65%', '2x', 'default', 'medium'])
-  assert.deepEqual(look(photo), ['native', 'full', '125%', '100%', '100%', '2x', 'default', 'medium'])
+  assert.deepEqual(look(beauty), ['quality', '1 level down', '100%', '65%', '65%', '4x', 'default', 'medium'])
+  assert.deepEqual(look(photo), ['native', 'full', '125%', '100%', '100%', '4x', 'default', 'medium'])
   for (const level of [beauty, photo]) {
     assert.equal(withPicture(level, () => 'native'), level)
     const undo = undoFor(profileChanges({ launch: { ...city.launch, autopilot: true, dlssPreset: 'M', officialEngine: true } }, key => city.settings[key] ?? 'off', level))

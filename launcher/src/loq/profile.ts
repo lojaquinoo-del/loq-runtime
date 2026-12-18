@@ -150,6 +150,9 @@ export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null
   if (level === 'smooth' || level === 'beauty') Object.assign(settings, smoothSettings(hw!))
   // At sea the card and the CPU reached 40, so nothing is gained by stopping there.
   if (level === 'beauty') settings.frame_rate = '60'
+  // The picture the player approved had 6 frames shown per real one: smooth at 9.5 real FPS.
+  // 4x is the most the game offers. It costs no real FPS and about 60 MB, and adds some input delay.
+  if (level === 'beauty' && newRtx(hw!)) settings.frame_generation = '4x'
   if (wanted === 'photo') Object.assign(settings, PHOTO)
   return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
     ...(level === 'beauty' ? beautyLaunch(hw!) : {}),
