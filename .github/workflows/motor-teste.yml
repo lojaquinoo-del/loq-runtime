@@ -1,7 +1,7 @@
 name: Piloto automatico (teste)
 on:
   push:
-    branches: [teste-piloto, versao-2.9, versao-2.14, versao-2.16]
+    branches: [teste-piloto, versao-2.9, versao-2.14, versao-2.16, versao-2.23]
 permissions:
   contents: read
 concurrency:
