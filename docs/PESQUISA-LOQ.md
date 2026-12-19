@@ -405,3 +405,9 @@ em Full HD, e 6 quadros por quadro real fixados no RTXMFG-Universal.json (`six_f
 ## 2.22.1 (19/12, 05:20)
 - Partida de 7h30 (Series S, Imagem mais nítida + Árvores completas): 16,5 FPS médio, VRAM pico 6,9 GB (cheia 87% do tempo), RAM livre mínima ~0,5 GB, 574 travadas >150 ms.
 - O relatório da noite não tinha subido porque o envio estava desligado. Agora, um relatório que não chegou (envio cortado ao fechar ou internet caída) vai sozinho quando o aplicativo abre de novo.
+
+## 2.23.0 (19/12, 19:45)
+- Base atualizada para o VODKA 0.8.1 (motor e aplicativo). Fusão em três vias (0.7.7 → nosso / 0.7.7 → 0.8.1); 19 conflitos no motor resolvidos à mão, mantendo #3327, #3758 (com as cópias diretas novas do 0.8.1), #2749, prioridade de threads, pressão 3 em placas pequenas, xray, piloto e teste automático.
+- O que o 0.8.1 promete na RTX 3070 8 GB: VRAM mediana −917 MB, FPS +6 a +13%, travadas ≥50 ms dirigindo de 135 para 10.
+- Motor turbo (0.7.7 oficial) desligado nesta versão: os shaders de substituição agora são os do 0.8.1.
+- Interface nova (navegação no topo, cartão de VRAM com "Encaixar na VRAM", presets) com a marca e o azul do LOQ; o Painel continua como primeira aba, com a capa do jogo.

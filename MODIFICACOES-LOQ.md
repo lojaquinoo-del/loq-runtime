@@ -58,3 +58,7 @@ Siga "Build from source" no README. Para o launcher: `pnpm install` e
 - SlickAmogus (skuza-oss/vodka #3758): cópias pequenas em páginas de 4 KiB, em `crates/larp-gpu/src/ownedslab.rs` e `shadow.rs`.
 - obojeoboje (skuza-oss/vodka #2749): perfil de materiais NVIDIA, em `crates/larp-gpu/src/pipeline/host.rs` e `nvidia_materials.txt`.
 - JD-Espinoza (skuza-oss/vodka #3977): prioridade dos tradutores, em `crates/larp-gpu/src/list/thin.rs` e `crates/larp-hle/src/modules/placement.rs`.
+
+## 2.23.0
+- Base do motor e do aplicativo atualizada para o VODKA 0.8.1 (skuza e colaboradores), mantendo as correções do LOQ Runtime: #3327, #3758 (cópias em páginas de 4 KiB, junto com as cópias diretas novas do 0.8.1), #2749 (piscadas de materiais na NVIDIA), prioridade de threads, pressão de memória 3 em placas de até 6 GB, xray, piloto automático e teste automático.
+- Interface nova do 0.8.1 (navegação no topo, cartão de VRAM, presets), com a marca e as cores do LOQ Runtime.

@@ -42,10 +42,16 @@ pub(super) fn warn_foreign_shaders(config: &Config, root: &Path, output: &mut Ou
 /// The official VODKA 0.7.7 runner, beside ours. Same source and shaders, but
 /// compiled with a profile of real play, which our build does not have.
 pub(super) const FAST_ENGINE: &str = "larp.exe";
+const TURBO_OFF: bool = true;
 
 /// Selects [`FAST_ENGINE`] for this run when it is asked for and can serve it.
 /// The autopilot and the automatic test exist only in our engine.
 pub(super) fn fast_engine(config: &mut Config) -> bool {
+    // 2.23: the shaders are VODKA 0.8.1's now, and the turbo runner is still the 0.7.7 one.
+    // It runs again once an official 0.8.1 runner is in the package.
+    if TURBO_OFF {
+        return false;
+    }
     let launch = &config.launch;
     if !launch.fast_engine || launch.autopilot || launch.autolab {
         return false;
