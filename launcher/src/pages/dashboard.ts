@@ -14,6 +14,7 @@ import { storedLevel, storeLevel } from '../loq/level'
 import { causes, limitedBy, perMinute, reportText, testDone, verdict, type Cause, type Session, type Trial } from '../loq/session'
 import { friendlyName, kindOf, type Program } from '../loq/programs'
 import { l } from '../loq/text'
+import { updateGameCover } from './game-cover'
 import { compactGpuName, el, formatChoiceLabel, selectedRuntimes, settingValue } from '../render'
 import { state } from '../state'
 import { installRuntimeIds, runSetupAction } from './system'
@@ -292,7 +293,11 @@ export async function applyProfile(ask = true): Promise<void> {
     applyPreset(profile, l('Profile', 'Perfil'))
     drawHeavyHint()
   }
-  if (fixGpu) await runSetupAction('setup-fix', { dataset: { fix: 'gpupref' } })
+  if (fixGpu) {
+    const button = document.createElement('button')
+    button.dataset.fix = 'gpupref'
+    await runSetupAction('setup-fix', button)
+  }
   if (fixGpu && wrongGpu()) return // the setup action already reported why
   setNotice(l('Profile applied.', 'Perfil aplicado.'))
   // Frame generation needs files from NVIDIA or AMD that a new installation lacks.
@@ -637,6 +642,7 @@ document.addEventListener('visibilitychange', () => { if (visible()) void poll()
 
 export const dashboardPage: Page = {
   render: () => `<div class="dashboard">
+    <section id="game-cover" hidden></section>
     <dl class="machine" id="machine-facts">${facts()}</dl>
     <p class="sensor-error" id="sensor-error" role="alert"${failure ? '' : ' hidden'}>${esc(failure)}</p>
     <div class="meters">${metrics.map(tile).join('')}</div>
@@ -646,6 +652,7 @@ export const dashboardPage: Page = {
     <section class="profile" id="loq-programs" aria-labelledby="programs-title">${programsCard()}</section>
   </div>`,
   mounted() {
+    updateGameCover()
     drawn.clear()
     for (const node of document.querySelectorAll<HTMLElement>('[data-chart]')) {
       const metric = node.dataset.chart as Metric
@@ -760,6 +767,7 @@ export const dashboardPage: Page = {
     void poll()
   },
   update() {
+    updateGameCover()
     drawProfile()
     draw('machine-facts', facts())
   },

@@ -85,6 +85,12 @@ export function branded(text: string): string {
     .replace('used by vodka.exe', 'used by the game').replace('usada pelo vodka.exe', 'usada pelo jogo') : text
 }
 
+/** Joins short facts in one line, such as a date and a slot count. */
+export function listSeparator(): string {
+  const language = getLanguage()
+  return language === 'ar' ? '، ' : /^(zh|ja)/.test(language) ? '、' : ', '
+}
+
 export function t(source: string, ...args: (string | number)[]): string {
   return branded(translate(source, ...args))
 }
@@ -95,7 +101,7 @@ export function translate(source: string, ...args: (string | number)[]): string 
   // Keep the two operands together in an RTL sentence. The inner isolates
   // still protect each operand (including Arabic digits and localized units).
   const template = language === 'ar'
-    ? text.replace(/\{\d+\}\s*\/\s*\{\d+\}/g, '\u2066$&\u2069')
+    ? text.replace(/\{\d+\}\s*[/-]\s*\{\d+\}/g, '\u2066$&\u2069')
     : text
   const formatted = template.replace(/\{(\d+)\}/g, (key, index) => {
     const value = args[Number(index)]
@@ -105,6 +111,6 @@ export function translate(source: string, ...args: (string | number)[]): string 
   })
   // Runtime downloads also join two separately formatted sizes with a slash.
   // Keep each value with its unit and the separator between two LTR runs.
-  if (language === 'ar' && /^\{0\} (?:[KMG]i)?B$/.test(source)) return '\u200e\u2066' + formatted + '\u2069\u200e'
+  if (language === 'ar' && /^\{0\} (?:[KMG]i?)?B$/.test(source)) return '\u200e\u2066' + formatted + '\u2069\u200e'
   return formatted
 }
