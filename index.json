@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.22.2",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.22.2",
+    "body": "A capa do jogo na tela Jogar ficou menor, para não ocupar tanto espaço. Também inclui a 2.22.1: um relatório que não chegar é enviado sozinho quando o aplicativo abre. Nada muda no jogo.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.22.2",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 37576481,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.22.2/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.22.2/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.22.1",
     "draft": false,
     "prerelease": false,
