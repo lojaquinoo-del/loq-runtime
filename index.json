@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.23.0",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.23.0",
+    "body": "Versão grande: o LOQ Runtime agora é baseado no VODKA 0.8.1.\n\n- Motor novo, com as otimizações de processador e de memória de vídeo do 0.8.1 e todas as correções do LOQ Runtime.\n- Correções do 0.8.1: texturas piscando em viagens longas, reflexos borrados nos espelhos, quadrados pretos no sol, luz dos postes distantes e um travamento por falta de espaço para os objetos.\n- Interface nova: navegação no topo, cartão de VRAM que mostra o que mais gasta, presets e painel F9/F10 novo no jogo, tudo no azul do LOQ.\n- A primeira partida prepara alguns shaders novos e pode demorar um pouco mais para abrir.\n- O Motor turbo fica desligado nesta versão.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.23.0",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 38694468,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.23.0/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.23.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.22.2",
     "draft": false,
     "prerelease": false,
