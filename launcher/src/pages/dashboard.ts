@@ -343,7 +343,7 @@ function sharingRow(): string {
   if (!sharing) return ''
   const when = sharing.sent ? new Date(sharing.sent * 1000).toLocaleString(getLanguage(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
   const state = sharingBusy ? l('Sending…', 'Enviando…') : !sharing.on ? ''
-    : sharing.failed ? l('The last report was not sent. The next game sends its own.', 'O último relatório não foi enviado. O da próxima partida vai normalmente.')
+    : sharing.failed ? l('The last report was not sent. It goes by itself the next time LOQ Runtime opens.', 'O último relatório não foi enviado. Ele vai sozinho na próxima vez que o LOQ Runtime abrir.')
     : when ? l(`Last report sent: ${when}.`, `Último relatório enviado: ${when}.`) : l('Nothing sent yet.', 'Nada enviado ainda.')
   return `<div class="pilot-row lab-first"><div><b>${esc(l('Send reports by itself', 'Enviar relatórios sozinho'))}</b>
     <p class="profile-note">${esc(l('After each game, sends the report to the creator of LOQ Runtime, to find what holds the FPS on each computer. It goes with FPS, memory, freezes, the settings used and the model of the computer, under a random number. Names, folders, saves and other programs do not go. Reports are deleted after about 90 days. Turning it on also sends the last game.',

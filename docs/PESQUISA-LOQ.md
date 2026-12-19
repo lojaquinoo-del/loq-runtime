@@ -401,3 +401,7 @@ em Full HD, e 6 quadros por quadro real fixados no RTXMFG-Universal.json (`six_f
 ### 2.22.0: Ray Reconstruction no perfil Series X (ideia do jogador, a partir do PS5 Pro)
 `ray_reconstruction=on` (LARP_RR, troca ao vivo) em RTX 40/50: DLSS-RR no lugar do DLSS-SR, para o ruído das sombras de ray tracing a
 1280x720. Sem nvngx_dlssd.dll o motor volta ao DLSS comum. Custo em memória e FPS ainda não medido na 4050.
+
+## 2.22.1 (19/12, 05:20)
+- Partida de 7h30 (Series S, Imagem mais nítida + Árvores completas): 16,5 FPS médio, VRAM pico 6,9 GB (cheia 87% do tempo), RAM livre mínima ~0,5 GB, 574 travadas >150 ms.
+- O relatório da noite não tinha subido porque o envio estava desligado. Agora, um relatório que não chegou (envio cortado ao fechar ou internet caída) vai sozinho quando o aplicativo abre de novo.

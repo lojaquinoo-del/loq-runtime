@@ -174,6 +174,22 @@ pub fn report_sharing(state: tauri::State<'_, crate::Launcher>) -> Sharing {
     sharing
 }
 
+/// A report cut off when the launcher closed, or lost to a dropped connection,
+/// goes when the launcher opens again. `sent` is a time after the game ended
+/// only when that game's report arrived.
+fn unsent(sharing: &Sharing, session: &Session) -> bool {
+    sharing.on && !sharing.id.is_empty() && session.ended > sharing.sent
+}
+
+pub fn at_start(base: &Path) {
+    let base = base.to_owned();
+    std::thread::spawn(move || {
+        if crate::session::last(&base).is_some_and(|session| unsent(&load(&base), &session)) {
+            let _ = send(&base, Vec::new());
+        }
+    });
+}
+
 /// Turning it on sends the last game at once, so the player sees whether it works.
 #[tauri::command]
 pub async fn set_report_sharing(state: tauri::State<'_, crate::Launcher>, on: bool) -> Result<Sharing, String> {
@@ -200,6 +216,16 @@ pub async fn set_report_sharing(state: tauri::State<'_, crate::Launcher>, on: bo
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_game_after_the_last_send_is_sent_again() {
+        let mut sharing = super::Sharing { on: true, id: "a".into(), sent: 100, failed: false };
+        let mut session = crate::session::Session { ended: 90, ..Default::default() };
+        assert!(!super::unsent(&sharing, &session));
+        session.ended = 150;
+        assert!(super::unsent(&sharing, &session));
+        sharing.on = false;
+        assert!(!super::unsent(&sharing, &session));
+    }
     use super::*;
 
     #[test]

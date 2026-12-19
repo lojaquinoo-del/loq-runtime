@@ -683,6 +683,7 @@ fn setup_launcher(app: &AppHandle) -> Result<()> {
     instance::enter(app)?;
     #[cfg(windows)]
     platform::power::restore(&base);
+    sharing::at_start(&base);
     #[cfg(not(windows))]
     let _ = base;
     if platform::UPDATES { updater::cleanup_old_launcher(); }
