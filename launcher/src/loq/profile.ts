@@ -160,6 +160,10 @@ export function profileFor(hw: Hardware | undefined, wanted: Level): Edit | null
   // On Series X the player saw objects come in late with the default distance. The game of 15:47 had 3,090
   // objects a frame and room in memory (5.4 GB), so the far objects come back there.
   if (wanted === 'seriesx') Object.assign(settings, FULL_TREES)
+  // The player's idea, from the PS5 Pro: an AI denoiser for the ray-traced shadows, which were grainy at DLSS
+  // Quality. The engine falls back to plain DLSS on any frame it cannot run on (no nvngx_dlssd.dll).
+  if (wanted === 'seriesx' && newRtx(hw!)) settings.ray_reconstruction = 'on'
+  else if (level === 'beauty') settings.ray_reconstruction = 'default'
   return { launch: { ...LOQ_PROFILE.launch, ...(light && level !== 'beauty' ? { resolution: '1280x720' } : {}),
     ...(level === 'beauty' ? beautyLaunch(hw!) : {}),
     // The player's focus: the Series X picture, in Full HD (its own size is 3840x2160).
@@ -191,7 +195,7 @@ export function withPicture(profile: Edit | null, value: (key: string) => string
 }
 
 // Every key that a profile may have replaced, in any level or tier.
-const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default', officialEngine: false, sixFrames: false }, settings: { ...LOQ_PROFILE.settings, ...BEAUTY, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss', lod_scale: 'default', small_cull_threshold: 'default' } }
+const KNOWN: Edit = { launch: { ...LOQ_PROFILE.launch, autopilot: true, dlssPreset: 'default', officialEngine: false, sixFrames: false }, settings: { ...LOQ_PROFILE.settings, ...BEAUTY, ...ENGINE_LOW, ...CITY_LOW, frame_generator: 'dlss', lod_scale: 'default', small_cull_threshold: 'default', ray_reconstruction: 'default' } }
 
 /**
  * VODKA's estimate starts at 5.4 GB for Series S and ignores texture detail, so

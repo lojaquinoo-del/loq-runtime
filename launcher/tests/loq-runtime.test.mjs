@@ -100,7 +100,7 @@ test('Better picture keeps the full distance on this app engine, and Photo is th
   assert.deepEqual(photo.launch, { ...beauty.launch, console: 'series-x', sixFrames: true })
   const x = profileFor(loq, 'seriesx')
   assert.deepEqual(x.launch, { ...photo.launch, sixFrames: false })
-  assert.deepEqual(x.settings, { ...beauty.settings, lod_scale: '0.75', small_cull_threshold: '0' })
+  assert.deepEqual(x.settings, { ...beauty.settings, lod_scale: '0.75', small_cull_threshold: '0', ray_reconstruction: 'on' })
   const look = level => ['upscaler_mode', 'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density', 'frame_generation', 'motion_blur', 'lighting_quality'].map(key => level.settings[key])
   assert.deepEqual(look(beauty), ['quality', '1 level down', '100%', '65%', '65%', '4x', 'default', 'medium'])
   assert.deepEqual(look(photo), ['native', 'full', '125%', '100%', '100%', '4x', 'default', 'medium'])

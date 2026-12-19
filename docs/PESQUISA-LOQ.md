@@ -397,3 +397,7 @@ viu objetos carregando tarde. 2.20.0: o Laboratório mostra todas as opções de
 17,5 FPS mediana; 23,5 com menos de 3 mil objetos, 12,9 de 3 a 6 mil, 8,9 acima; pico 6.237 MB, nível 4 o tempo todo, cópias 706 MB.
 O jogador viu ruído nas sombras (DLSS a 1280x720) e quer a imagem de 06:36. 2.21.0: perfil Fotos = imagem aprovada, Series X nativo
 em Full HD, e 6 quadros por quadro real fixados no RTXMFG-Universal.json (`six_frames`), como naquela partida.
+
+### 2.22.0: Ray Reconstruction no perfil Series X (ideia do jogador, a partir do PS5 Pro)
+`ray_reconstruction=on` (LARP_RR, troca ao vivo) em RTX 40/50: DLSS-RR no lugar do DLSS-SR, para o ruído das sombras de ray tracing a
+1280x720. Sem nvngx_dlssd.dll o motor volta ao DLSS comum. Custo em memória e FPS ainda não medido na 4050.
