@@ -1,5 +1,25 @@
 [
   {
+    "tag_name": "v2.22.0",
+    "draft": false,
+    "prerelease": false,
+    "name": "LOQ Runtime 2.22.0",
+    "body": "Perfil Series X com Ray Reconstruction: a inteligência artificial da NVIDIA que limpa o ruído das sombras e dos reflexos do ray tracing. Ideia trazida do PS5 Pro.\n\nSe faltar o arquivo da NVIDIA (nvngx_dlssd.dll), o jogo usa o DLSS comum. Para baixar, vá em Sistema e clique em \"Baixar runtimes\".\n\nPara usar: no Painel, clique em Series X de novo.\n\nPode custar um pouco de memória de vídeo e de FPS. Ainda não foi medido nesta placa.\n\nO motor e os shaders são os mesmos da 2.16.0.",
+    "html_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/tag/v2.22.0",
+    "assets": [
+      {
+        "name": "LOQ-Runtime-win64.zip",
+        "size": 37582040,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.22.0/LOQ-Runtime-win64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 88,
+        "browser_download_url": "https://raw.githubusercontent.com/lojaquinoo-del/loq-runtime/atualizacoes/download/v2.22.0/SHA256SUMS.txt"
+      }
+    ]
+  },
+  {
     "tag_name": "v2.21.0",
     "draft": false,
     "prerelease": false,
