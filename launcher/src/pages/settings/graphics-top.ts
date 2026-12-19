@@ -60,8 +60,8 @@ export function showPreset(id?: string): void {
     <dl class="costs">${facts.map(([key, text]) => `<div><dt>${tx(settingCopy[key].label)}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>`
 }
 
-// The logo, coarser or finer like the picture each preset gives.
-const letter = 'M622 644Q615 621 636 621H690Q708 621 715 640L766 780L825 655Q852 585 916 612Q929 619 922 632Q858 618 835 671Q882 637 907 666Q868 655 814 716Q865 681 893 696Q853 696 798 766Q830 734 875 732L818 841Q807 861 790 861H749Q721 861 708 831Z'
+// The LOQ mark, coarser or finer like the picture each preset gives.
+const letter = 'M680 625H770V780H880V865H680Z'
 
 function drawArt(): void {
   const path = new Path2D(letter)
